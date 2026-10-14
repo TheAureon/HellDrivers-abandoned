@@ -1,0 +1,35 @@
+export default {
+  id: 'swamp', order: 5, cell: [4, 0],
+  name: 'Blood Swamp',
+  tagline: 'Sticky, smelly, and it really wants to keep your car.',
+  palette: { ground: '#4a2a26', ground2: '#3a2220', road: '#2a1a18', rock: '#2a1e1a', sky: '#3a1018', fog: '#4a1820', accent: '#ff3040', prop: '#2a1a14' },
+  terrain: {
+    base: 0.5, hills: { amp: 2.5, scale: 90 }, bumps: { amp: 0.6, scale: 12 },
+    surface: 'mud',
+    liquid: { type: 'blood', level: 0.2 },
+    pools: { count: 30, radius: [12, 30], depth: 1.6 },
+    road: { width: 14, flatten: 1, fixedHeight: -0.4 },
+  },
+  props: [
+    { kind: 'deadtree', count: 120 },
+    { kind: 'mushroom', count: 60 },
+    { kind: 'bones', count: 30 },
+  ],
+  demons: [{ type: 'leech', weight: 8 }, { type: 'mosquito', weight: 5 }, { type: 'bogtroll', weight: 0.8 }, { type: 'drowned', weight: 2 }],
+  density: 1.1,
+  nests: 4,
+  gate: { hint: 'The blood is sticky. The heavier you are, the more it grabs you. Go light, get tank tracks, or hover over it.', needs: [{ stat: 'swampReady', min: 1, label: 'Light (<1600 kg), tracks, or hovering' }] },
+  boss: 'mother', bossAt: 0.86,
+  shops: [
+    { id: 'swamp-shop', at: 0.08, name: 'Mama Gloop\'s Bait & Tackle', keeper: { name: 'Mama Gloop', color: '#6a3a2a' },
+      lines: ['Swamp\'s sticky today. Swamp\'s sticky every day.', 'Heavy cars sink, dearie. Lose some weight. The car, I mean.'] },
+  ],
+  quests: [
+    { id: 'swamp-1', at: 0.45, giver: { name: 'Gary the Haunted Scarecrow', color: '#c0a060' },
+      intro: 'The leeches. They\'re everywhere. They\'re in my STRAW. Kill 40 Bog Leeches for me. Please.',
+      objective: { type: 'kill', demon: 'leech', count: 40 },
+      progressLine: 'I can still feel them. In the straw.',
+      done: 'I feel... lighter. Here, have these Snow Chains. I don\'t know why I have them either.',
+      reward: { souls: 2500, unlock: ['chains'], parts: { chains: 4 } } },
+  ],
+};

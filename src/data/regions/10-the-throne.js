@@ -1,0 +1,31 @@
+export default {
+  id: 'throne', order: 10, cell: [0, 1],
+  name: 'The Throne',
+  tagline: 'The heart of Hell. Strictly no parking.',
+  palette: { ground: '#2a1a1e', ground2: '#1e1216', road: '#5a1a1a', rock: '#140c0e', sky: '#3a0808', fog: '#4a0a0a', accent: '#ff2020', prop: '#100808' },
+  terrain: {
+    base: 2, hills: { amp: 5, scale: 100 }, bumps: { amp: 0.6, scale: 12 },
+    surface: 'obsidian',
+    liquid: { type: 'lava', level: -1.0 },
+    pools: { count: 14, radius: [12, 26], depth: 1.6 },
+    rivers: { count: 2, width: 18, depth: 1.4 },
+    road: { width: 18, flatten: 1 },
+  },
+  props: [
+    { kind: 'pillar', count: 40 },
+    { kind: 'chimney', count: 20 },
+    { kind: 'skullrock', count: 20 },
+    { kind: 'sign', count: 25 },
+  ],
+  demons: [{ type: 'cultist', weight: 6 }, { type: 'hellknight', weight: 1 }, { type: 'imp', weight: 4 }, { type: 'fireimp', weight: 3 }, { type: 'screamer', weight: 3 }],
+  density: 1.3,
+  nests: 5,
+  requiresAllBosses: true,
+  gate: { hint: 'Everything Hell has. Bring your best monstrosity. The gate only opens for someone who has beaten all nine bosses.', needs: [{ stat: 'heatResist', min: 2, label: '2+ Heat Shields' }, { stat: 'firepower', min: 120, label: 'Firepower 120+' }] },
+  boss: 'enforcer', bossAt: 0.92,
+  shops: [
+    { id: 'throne-shop', at: 0.1, name: 'Last Chance Garage', keeper: { name: 'Gorvak (Again)', color: '#c8382a' },
+      lines: ['Told you I\'d see you again. I\'ve got a second location. Franchising!', 'The boss is the Parking Enforcer. Be careful. He tickets EVERYTHING.'] },
+  ],
+  quests: [],
+};

@@ -1,0 +1,35 @@
+export default {
+  id: 'canyon', order: 8, cell: [2, 1],
+  name: 'Screaming Canyon',
+  tagline: 'Big gaps. Big jumps. The canyon is screaming because it\'s scared of heights.',
+  palette: { ground: '#9a5a3a', ground2: '#8a4a2e', road: '#4a2a1e', rock: '#7a3a24', sky: '#6a2a3a', fog: '#7a3a3a', accent: '#ff80ff', prop: '#6a3a24' },
+  terrain: {
+    base: 4, hills: { amp: 6, scale: 100 }, bumps: { amp: 0.8, scale: 14 },
+    ridges: { amp: 8, scale: 60 },
+    surface: 'rock',
+    liquid: { type: 'lava', level: -30 },
+    chasms: { count: 4, width: 16, depth: 40, lip: 3.5 },
+    road: { width: 16, flatten: 1 },
+  },
+  props: [
+    { kind: 'rock', count: 70, size: [2, 6], color: 'rock' },
+    { kind: 'pillar', count: 30 },
+  ],
+  demons: [{ type: 'screamer', weight: 8 }, { type: 'harpy', weight: 3 }, { type: 'rockhound', weight: 4 }],
+  density: 1.1,
+  nests: 4,
+  gate: { hint: 'Chasms cut the road. Hit the ramps fast (Rocket Boosters!) or use Jump Jets. Falling in costs you parts.', needs: [{ stat: 'jumpOrBoost', min: 1, label: 'Jump Jets or Rocket Boosters' }] },
+  boss: 'banshee', bossAt: 0.88,
+  shops: [
+    { id: 'canyon-shop', at: 0.06, name: 'Leap of Faith Auto', keeper: { name: 'Evel Kneevil', color: '#ff4040' },
+      lines: ['You\'re gonna need to jump. Like, a lot. I sell jumping.', 'Ramps go UP. Remember that. Most people forget.'] },
+  ],
+  quests: [
+    { id: 'canyon-1', at: 0.3, giver: { name: 'A Screamer With A Sore Throat', color: '#8a6a8a' },
+      intro: '*whispers* my brothers won\'t stop screaming. Please make them stop. 40 of them should do it.',
+      objective: { type: 'kill', demon: 'screamer', count: 40 },
+      progressLine: '*whispers* still loud',
+      done: '*whispers* ahh. silence. take this.',
+      reward: { souls: 8000, parts: { blessed: 2 } } },
+  ],
+};

@@ -1,0 +1,38 @@
+export default {
+  id: 'lava', order: 2, cell: [1, 0],
+  name: 'Lava Rivers',
+  tagline: 'The rivers are on fire. So are the residents.',
+  palette: { ground: '#4a3530', ground2: '#3a2824', road: '#241a18', rock: '#2a1e1c', sky: '#7a2010', fog: '#8a3010', accent: '#ffb030', prop: '#1e1412' },
+  terrain: {
+    base: 1.5, hills: { amp: 5, scale: 110 }, bumps: { amp: 0.8, scale: 14 },
+    surface: 'rock',
+    liquid: { type: 'lava', level: -1.2 },
+    rivers: { count: 4, width: 22, depth: 1.4 },
+    pools: { count: 10, radius: [10, 22], depth: 1.6 },
+    road: { width: 14, flatten: 1 },
+  },
+  props: [
+    { kind: 'rock', count: 60, size: [2, 5] },
+    { kind: 'chimney', count: 30 },
+    { kind: 'bones', count: 20 },
+  ],
+  demons: [{ type: 'fireimp', weight: 10 }, { type: 'emberbat', weight: 4 }, { type: 'magmaslug', weight: 1 }, { type: 'imp', weight: 2 }],
+  density: 1.1,
+  nests: 3,
+  gate: { hint: 'Lava rivers cross the road. Bolt on Heat Shields (or a Hover Fan) or your parts will melt off.', needs: [{ stat: 'heatResist', min: 2, label: '2+ Heat Shields' }] },
+  boss: 'magmaw', bossAt: 0.86,
+  shops: [
+    { id: 'lava-shop', at: 0.1, name: 'Toasty\'s Fireproofing', keeper: { name: 'Toasty', color: '#ff8a2a' },
+      lines: ['Heat shields! Get your heat shields! Lava is, and I cannot stress this enough, HOT.', 'I sit on the road because the ground is lava. The road is also lava, but less.'] },
+    { id: 'lava-shop2', at: 0.64, name: 'Ember Emporium', keeper: { name: 'Ember', color: '#ffb040' },
+      lines: ['Back again? Your bumper\'s melting, sweetie.'] },
+  ],
+  quests: [
+    { id: 'lava-1', at: 0.4, giver: { name: 'Chef Flambé', color: '#e8e0d0' },
+      intro: 'Bonjour! I am trying to cook ze perfect demon. Kill 30 Fire Imps for me and I give you my flamethrower. Oui?',
+      objective: { type: 'kill', demon: 'fireimp', count: 30 },
+      progressLine: 'More imps! Ze sauce demands it!',
+      done: 'Magnifique! Take ze Barbecue Flamethrower. Do not use it on fire demons, zey find it ticklish.',
+      reward: { souls: 600, unlock: ['flamer'], parts: { flamer: 1 } } },
+  ],
+};

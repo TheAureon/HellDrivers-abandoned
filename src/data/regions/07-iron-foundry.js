@@ -1,0 +1,37 @@
+export default {
+  id: 'foundry', order: 7, cell: [3, 1],
+  name: 'Iron Foundry',
+  tagline: 'Narrow metal tracks over molten slag. Turrets everywhere. Zero safety signs.',
+  palette: { ground: '#4a4a50', ground2: '#3a3a40', road: '#5a5a62', rock: '#2a2a30', sky: '#3a2010', fog: '#4a2a14', accent: '#ffb020', prop: '#2a2a2e' },
+  terrain: {
+    base: -3.7, hills: { amp: 0.6, scale: 100 }, bumps: { amp: 0.2, scale: 14 },
+    surface: 'metal',
+    liquid: { type: 'slag', level: -2.5 },
+    road: { width: 11, flatten: 1, fixedHeight: 1, shoulder: 2 },
+    platforms: { count: 16, size: [20, 36], height: 1 },
+  },
+  props: [
+    { kind: 'chimney', count: 40 },
+    { kind: 'pipe', count: 40 },
+  ],
+  demons: [{ type: 'turret', weight: 3 }, { type: 'drone', weight: 6 }, { type: 'furnacebrute', weight: 0.8 }, { type: 'fireimp', weight: 3 }],
+  turretsNearRoad: true,
+  density: 1.0,
+  nests: 4,
+  gate: { hint: 'The tracks are narrow and the turrets never stop. Heavy armor and Heat Shields (for when you fall in) are your friends.', needs: [{ stat: 'armorHp', min: 1500, label: '1500+ total part HP' }, { stat: 'heatResist', min: 2, label: '2+ Heat Shields' }] },
+  boss: 'foreman', bossAt: 0.86,
+  shops: [
+    { id: 'foundry-shop', at: 0.08, name: 'Union Local 666', keeper: { name: 'Shop Steward Grimm', color: '#a0a0a8' },
+      lines: ['You\'re not union. But you are a customer. Customers are fine.', 'The turrets? Oh, they\'re on overtime. They never stop.'] },
+    { id: 'foundry-shop2', at: 0.62, name: 'Slag & Sons', keeper: { name: 'Mr. Slag', color: '#ff8a30' },
+      lines: ['My sons are the turrets. Please stop shooting my sons. Anyway, what are you buying?'] },
+  ],
+  quests: [
+    { id: 'foundry-1', at: 0.35, giver: { name: 'Disgruntled Turret', color: '#6a2a20' },
+      intro: 'I\'m on break. Don\'t shoot. Listen — my coworkers are jerks. Wreck 15 of them and I\'ll pay you from the pension fund.',
+      objective: { type: 'kill', demon: 'turret', count: 15 },
+      progressLine: 'Keep going. Gary in Sector 4 owes me money.',
+      done: 'Ha! Early retirement for everyone! Here\'s your cut.',
+      reward: { souls: 6000, parts: { steel: 4, heatshield: 2 } } },
+  ],
+};

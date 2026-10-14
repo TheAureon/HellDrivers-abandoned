@@ -1,0 +1,37 @@
+export default {
+  id: 'flood', order: 4, cell: [3, 0],
+  name: 'Flooded City of the Damned',
+  tagline: 'Rush hour, forever, underwater.',
+  palette: { ground: '#3a4a48', ground2: '#2e3c3a', road: '#2a3230', rock: '#4a5458', sky: '#203038', fog: '#2a4048', accent: '#60e0c0', prop: '#5a6468' },
+  terrain: {
+    base: -5, hills: { amp: 1.5, scale: 120 }, bumps: { amp: 0.3, scale: 14 },
+    surface: 'rock',
+    liquid: { type: 'water', level: 0 },
+    road: { width: 18, flatten: 1, fixedHeight: -5 },
+    platforms: { count: 12, size: [16, 30], height: 0.8 },
+  },
+  city: { block: 36, street: 20, minHeight: 6, maxHeight: 30 },
+  props: [
+    { kind: 'lamp', count: 50 },
+    { kind: 'wreck', count: 20 },
+  ],
+  demons: [{ type: 'drowned', weight: 10 }, { type: 'eel', weight: 5 }, { type: 'lurker', weight: 0.8 }],
+  density: 1.0,
+  nests: 3,
+  gate: { hint: 'The streets are deep water. Inflatable Duck Pontoons (or Hover Fans) let you float; without them you crawl along the bottom and flood.', needs: [{ stat: 'floats', min: 1, label: 'Floats (Pontoons ≥ weight)' }] },
+  boss: 'mayor', bossAt: 0.86,
+  shops: [
+    { id: 'flood-shop', at: 0.08, name: 'Soggy Steve\'s Marine Supply', keeper: { name: 'Soggy Steve', color: '#4a8a7a' },
+      lines: ['Ducks! Inflatable ducks! The only boat technology Hell understands.', 'You need enough ducks to float your weight. Math! In Hell!'] },
+    { id: 'flood-shop2', at: 0.62, name: 'Dock of the Damned', keeper: { name: 'Captain Bilge', color: '#3a6a8a' },
+      lines: ['Arr. I sit in the canal. My legs are fish now. Don\'t ask.'] },
+  ],
+  quests: [
+    { id: 'flood-1', at: 0.4, giver: { name: 'A Very Loud Ghost', color: '#c0e0e0' },
+      intro: 'OI! YOU! I LOST MY SCRAP IN THE FLOOD! FETCH ME 20 SCRAP AND I\'LL GIVE YOU MY HORN! IT\'S VERY LOUD! LIKE ME!',
+      objective: { type: 'scrap', count: 20 },
+      progressLine: 'MORE SCRAP! I CAN\'T HEAR YOU! BECAUSE YOU\'RE IN A CAR!',
+      done: 'THANKS! HERE\'S THE HORN OF JERICHO! HONK IT AT DEMONS! THEY HATE IT!',
+      reward: { souls: 1500, unlock: ['horn'], parts: { horn: 1 } } },
+  ],
+};

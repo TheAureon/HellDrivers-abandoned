@@ -1,0 +1,37 @@
+export default {
+  id: 'bone', order: 3, cell: [2, 0],
+  name: 'Bone Mountains',
+  tagline: 'Steep hills made of ribs. Bring horsepower and big guns.',
+  palette: { ground: '#bfb39a', ground2: '#a89c84', road: '#5a5044', rock: '#e0d6c0', sky: '#4a3a3a', fog: '#6a5a50', accent: '#fff0d0', prop: '#d8ccb0' },
+  terrain: {
+    base: 6, hills: { amp: 22, scale: 120 }, bumps: { amp: 1.2, scale: 14 },
+    ridges: { amp: 20, scale: 70 },
+    surface: 'bone',
+    road: { width: 14, flatten: 0.9, followTerrain: true },
+  },
+  props: [
+    { kind: 'ribs', count: 40 },
+    { kind: 'skullrock', count: 16 },
+    { kind: 'rock', count: 40, size: [2, 5], color: 'rock' },
+    { kind: 'bones', count: 60 },
+  ],
+  demons: [{ type: 'skeleton', weight: 10 }, { type: 'spikeback', weight: 2.5 }, { type: 'bonegolem', weight: 0.7 }],
+  density: 1.0,
+  nests: 4,
+  gate: { hint: 'The hills are steep. Heavy cars need extra engines to climb. Golems shrug off ramming: bring big guns.', needs: [{ stat: 'powerToWeight', min: 0.16, label: 'Power-to-weight 0.16+' }, { stat: 'firepower', min: 40, label: 'Firepower 40+' }] },
+  boss: 'ossuary', bossAt: 0.86,
+  shops: [
+    { id: 'bone-shop', at: 0.08, name: 'Rattlebones Hardware', keeper: { name: 'Rattlebones', color: '#e8e0c8' },
+      lines: ['Need more horsepower? I\'ve got engines. I\'ve also got bones. Mostly bones.', 'The hills are made of ribs. Don\'t think about it too hard.'] },
+    { id: 'bone-shop2', at: 0.6, name: 'The Marrow Market', keeper: { name: 'Marrow', color: '#d8c8a0' },
+      lines: ['Calcium! Get your calcium! ...No? Engines then.'] },
+  ],
+  quests: [
+    { id: 'bone-1', at: 0.35, giver: { name: 'Sir Femurly', color: '#f0e8d8' },
+      intro: 'Halt, motorist! The nests of this mountain spew skeletons day and night. Destroy them all and I shall reward thee handsomely.',
+      objective: { type: 'nests' },
+      progressLine: 'The nests yet stand! Seek the glowing portals!',
+      done: 'Huzzah! Take this gold. I have no use for it, being a skeleton.',
+      reward: { souls: 1500, parts: { engine: 2 } } },
+  ],
+};
