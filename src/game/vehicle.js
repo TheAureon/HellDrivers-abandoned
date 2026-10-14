@@ -372,14 +372,24 @@ export class Vehicle {
     this.body.setNextKinematicTranslation(np);
     this.pos.set(np.x, np.y, np.z);
 
-    // Collisions with walls/rocks slow you down
-    const want = Math.hypot(vx, vz), got = Math.hypot(mv.x, mv.z) / dt;
-    if (want > 0.5 && got < want - 0.05) {
-      const lostSpeed = want - got;
-      const k = got / want;
-      vx *= k; vz *= k;
-      if (lostSpeed > 9 && this.hooks.onCrash) this.hooks.onCrash(lostSpeed);
+    // Collisions with walls/rocks slow you down (the ground itself doesn't)
+    const nCol = this.kcc.numComputedCollisions();
+    let lostSpeed = 0;
+    for (let i = 0; i < nCol; i++) {
+      const col = this.kcc.computedCollision(i);
+      if (!col) continue;
+      const n = col.normal1;
+      if (n.y > 0.55) continue; // floor / gentle slope
+      const hl = Math.hypot(n.x, n.z);
+      if (hl < 0.01) continue;
+      const nx = n.x / hl, nz = n.z / hl;
+      const into = vx * nx + vz * nz;
+      if (into < 0) {
+        vx -= nx * into; vz -= nz * into;
+        lostSpeed = Math.max(lostSpeed, -into);
+      }
     }
+    if (lostSpeed > 9 && this.hooks.onCrash) this.hooks.onCrash(lostSpeed);
     if (this.grounded && !this.supported) {
       this.lastGroundVy = clamp(mv.y / dt, -30, 18);
       vy = this.lastGroundVy;

@@ -8,7 +8,7 @@ export default {
     ridges: { amp: 8, scale: 60 },
     surface: 'rock',
     liquid: { type: 'lava', level: -30 },
-    chasms: { count: 4, width: 16, depth: 40, lip: 3.5 },
+    chasms: { count: 3, width: 24, depth: 40, lip: 3.0, ramp: 22, from: 0.27, to: 0.7 },
     road: { width: 16, flatten: 1 },
   },
   props: [
@@ -25,7 +25,7 @@ export default {
       lines: ['You\'re gonna need to jump. Like, a lot. I sell jumping.', 'Ramps go UP. Remember that. Most people forget.'] },
   ],
   quests: [
-    { id: 'canyon-1', at: 0.3, giver: { name: 'A Screamer With A Sore Throat', color: '#8a6a8a' },
+    { id: 'canyon-1', at: 0.16, giver: { name: 'A Screamer With A Sore Throat', color: '#8a6a8a' },
       intro: '*whispers* my brothers won\'t stop screaming. Please make them stop. 40 of them should do it.',
       objective: { type: 'kill', demon: 'screamer', count: 40 },
       progressLine: '*whispers* still loud',

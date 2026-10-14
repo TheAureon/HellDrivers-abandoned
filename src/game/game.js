@@ -9,7 +9,7 @@ import { Input } from '../core/input.js';
 import { initAudio, play, setEngine, setMusicIntensity } from '../core/audio.js';
 import { newGameState, loadGame, saveGame, hasSave, deleteSave } from '../core/save.js';
 import { rayWorld } from '../core/physics.js';
-import { weightedPick, clamp } from '../core/util.js';
+import { weightedPick, clamp, distToPolyline, pointAlong } from '../core/util.js';
 import { PERFORMANCE } from '../settings/world.js';
 import { ECONOMY, REPAIR } from '../settings/economy.js';
 import { RAM, DEMON_AI } from '../settings/combat.js';
@@ -406,6 +406,14 @@ export class Game {
     // ---- combo timer
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
 
+    // stuck detector: offer a free tow back to the road
+    if (Math.abs(c.throttle) > 0 && v.speed < 0.8 && !this.repairing) this.stuckT = (this.stuckT || 0) + dt;
+    else if (v.speed > 2) this.stuckT = 0;
+    if (this.stuckT > 3) {
+      this.promptHtml = 'Stuck? Press <kbd>T</kbd> for a free tow back to the road';
+      if (I.hit('KeyT')) this.unstick();
+    }
+
     // fell into the abyss (canyon)
     if (v.pos.y < -25 && !v.wrecked) this._fellInPit();
 
@@ -605,6 +613,19 @@ export class Game {
     this.mode = 'play';
     this.save();
     this.hud.toast('Towed and glued back together. Try not to do that again.', 'gold');
+  }
+
+  unstick() {
+    const v = this.vehicle, r = this.currentRegion, road = r.road;
+    const info = {};
+    distToPolyline(v.pos.x, v.pos.z, road.pts, road.cum, info);
+    const p = pointAlong(road.pts, road.cum, Math.max(0, info.t - 0.01));
+    const T = this.world.terrain, lq = T.liquidAt(p.x, p.z);
+    v.spawnAt(p.x, Math.max(T.heightAt(p.x, p.z), lq ? lq.level : -Infinity) + 1.6, p.z, Math.atan2(p.dx, p.dz));
+    v.invuln = 1;
+    this.stuckT = 0;
+    this.cam.snap = true;
+    this.hud.toast('A demon tow truck yanks you back onto the road. No charge. It felt sorry for you.');
   }
 
   _fellInPit() {

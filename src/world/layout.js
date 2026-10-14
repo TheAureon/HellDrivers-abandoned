@@ -140,12 +140,12 @@ export class Layout {
     r.pads.push({ x: r.arena.x, z: r.arena.z, r: r.arena.r * 0.85, mode: 'road', min: padH(1.0), arena: true });
 
     // Pick road fractions for river/chasm crossings away from shops etc.
-    const pickFractions = (count, lo, hi) => {
+    const pickFractions = (count, lo, hi, margin = 0.07) => {
       const out = [];
       for (let i = 0; i < count; i++) {
         let f = lo + (hi - lo) * (i + 0.5) / count;
         for (let tries = 0; tries < 20; tries++) {
-          if (avoidF.every((a) => Math.abs(a - f) > 0.07)) break;
+          if (avoidF.every((a) => Math.abs(a - f) > margin)) break;
           f += 0.013 * (tries % 2 ? -tries : tries);
         }
         out.push(clamp(f, 0.05, 0.95));
@@ -170,9 +170,11 @@ export class Layout {
     }
     // Chasms: straight gaps across the road with a launch ramp before them
     if (t.chasms) {
-      for (const f of pickFractions(t.chasms.count, 0.22, 0.78)) {
+      for (const f of pickFractions(t.chasms.count, t.chasms.from ?? 0.22, t.chasms.to ?? 0.78, 0.09)) {
         const p = this.roadPoint(r, f);
-        r.chasms.push({ x: p.x, z: p.z, tx: p.dx, tz: p.dz, width: t.chasms.width * (0.85 + rng() * 0.35), depth: t.chasms.depth, lip: t.chasms.lip, ramp: 26 });
+        const a = r.road.pts[0], b = r.road.pts[r.road.pts.length - 1];
+        const dl = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        r.chasms.push({ x: p.x, z: p.z, tx: (b.x - a.x) / dl, tz: (b.z - a.z) / dl, width: t.chasms.width * (0.9 + rng() * 0.2), depth: t.chasms.depth, lip: t.chasms.lip, ramp: t.chasms.ramp ?? 24 });
       }
     }
     // Platforms: raised flat squares
@@ -287,14 +289,22 @@ export class Layout {
         h = lerp(h, Math.min(h, bottom), smoothstep(p.r + 6, p.r - 3, d));
       }
     }
-    // Chasms (with a launch ramp on the approach side)
-    for (const c of r.chasms) {
-      const s = (x - c.x) * c.tx + (z - c.z) * c.tz;
-      const hw = c.width / 2;
-      if (s > -hw - c.ramp && s < -hw) h += c.lip * smoothstep(-hw - c.ramp, -hw, s);
-      if (Math.abs(s) < hw + 1.5) {
-        h = lerp(h, -c.depth, smoothstep(hw + 1.5, hw - 1.5, Math.abs(s)));
-        roadW = 0;
+    // Chasms (with a launch ramp on the approach side).
+    // Three passes so neighbouring chasms never fill each other in.
+    if (r.chasms.length) {
+      for (const c of r.chasms) {
+        if (c.h0 === undefined) c.h0 = this.baseHeight(r, c.x, c.z);
+        const s = (x - c.x) * c.tx + (z - c.z) * c.tz;
+        const zone = c.width / 2 + c.ramp + 18;
+        if (Math.abs(s) < zone + 12) h = lerp(h, c.h0, smoothstep(zone + 12, zone, Math.abs(s)));
+      }
+      for (const c of r.chasms) {
+        const s = (x - c.x) * c.tx + (z - c.z) * c.tz, hw = c.width / 2;
+        if (s > -hw - c.ramp && s < -hw) { const u = (s + hw + c.ramp) / c.ramp; h += c.lip * u * u; } // steeper toward the edge
+      }
+      for (const c of r.chasms) {
+        const s = (x - c.x) * c.tx + (z - c.z) * c.tz, hw = c.width / 2;
+        if (Math.abs(s) < hw + 1.5) { h = lerp(h, -c.depth, smoothstep(hw + 1.5, hw - 1.5, Math.abs(s))); roadW = 0; }
       }
     }
     // Pads: flat spots for shops, quest givers, nests and arenas
