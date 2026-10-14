@@ -13,6 +13,7 @@ const CONTROLS = `
 <tr><td><kbd>H</kbd> or middle click</td><td>HONK. Also how you talk to people.</td></tr>
 <tr><td><kbd>R</kbd></td><td>Repair mode (stop first; uses scrap)</td></tr>
 <tr><td><kbd>M</kbd></td><td>Map</td></tr>
+<tr><td><kbd>T</kbd></td><td>Free tow back to the road (only when you're stuck)</td></tr>
 <tr><td><kbd>Esc</kbd> / <kbd>P</kbd></td><td>Pause</td></tr>
 </table>
 <h3>How Hell works</h3>

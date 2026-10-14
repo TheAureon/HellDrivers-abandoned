@@ -261,7 +261,7 @@ export class Effects {
       if (tmpP.z > 1) { t.el.style.display = 'none'; continue; }
       t.el.style.display = '';
       const k = 1 - t.life / t.max;
-      t.el.style.transform = `translate(${(tmpP.x * 0.5 + 0.5) * w}px, ${(-tmpP.y * 0.5 + 0.5) * h}px) translate(-50%, -50%) scale(${1 + (k < 0.15 ? (0.15 - k) * 4 : 0)})`;
+      t.el.style.transform = `translate(${((this.mirror ? -tmpP.x : tmpP.x) * 0.5 + 0.5) * w}px, ${(-tmpP.y * 0.5 + 0.5) * h}px) translate(-50%, -50%) scale(${1 + (k < 0.15 ? (0.15 - k) * 4 : 0)})`;
       t.el.style.opacity = String(Math.min(1, t.life * 2.5));
     }
   }

@@ -4,13 +4,13 @@ import * as THREE from 'three';
 import { PERFORMANCE } from '../settings/world.js';
 
 const WEATHER = {
-  ash: { color: '#b0a8a0', fall: 1.2, drift: 0.6, size: 0.18 },
-  embers: { color: '#ff8a30', fall: -1.5, drift: 1.0, size: 0.16 },
-  snow: { color: '#ffffff', fall: 2.5, drift: 1.2, size: 0.2 },
+  ash: { color: '#b0a8a0', fall: 1.2, drift: 0.6, size: 0.12 },
+  embers: { color: '#ff8a30', fall: -1.5, drift: 1.0, size: 0.12 },
+  snow: { color: '#ffffff', fall: 2.5, drift: 1.2, size: 0.14 },
   rain: { color: '#a0c0d0', fall: 18, drift: 0.2, size: 0.12 },
   spores: { color: '#ff6080', fall: -0.4, drift: 1.4, size: 0.14 },
   dust: { color: '#c08a6a', fall: 0.4, drift: 3.0, size: 0.14 },
-  sparkle: { color: '#e0c0ff', fall: -0.3, drift: 0.8, size: 0.16 },
+  sparkle: { color: '#e0c0ff', fall: -0.3, drift: 0.8, size: 0.12 },
 };
 const DEFAULT_WEATHER = { ash: 'ash', lava: 'embers', bone: 'ash', flood: 'rain', swamp: 'spores', ice: 'snow', foundry: 'embers', canyon: 'dust', mirror: 'sparkle', throne: 'embers' };
 

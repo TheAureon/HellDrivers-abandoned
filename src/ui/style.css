@@ -48,7 +48,7 @@ button.primary { background: linear-gradient(#c03010, #7a1a08); border-color: va
 .crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: #fff; border-radius: 50%; }
 .crosshair.target { border-color: var(--bad); transform: scale(0.8); }
 .prompt { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); font-size: 20px; text-shadow: 2px 2px 0 #000; font-family: var(--title); letter-spacing: 1px; text-align: center; }
-.toasts { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.toasts { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .toast { background: var(--dark); border: 2px solid var(--line); padding: 8px 16px; border-radius: 6px; font-size: 16px; animation: toastIn 0.25s ease-out; max-width: 640px; text-align: center; }
 .toast.gold { border-color: var(--gold); color: var(--gold); font-family: var(--title); font-size: 20px; letter-spacing: 1px; }
 .toast.bad { border-color: var(--bad); }

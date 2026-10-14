@@ -317,7 +317,7 @@ export class Game {
 
     // ---- physics (fixed steps)
     this.acc += dt;
-    const env = { terrain: T, gravityScale: rules.gravity || 1, extraDrag: (this.demons.leechCount || 0) * 0.18 };
+    const env = { terrain: T, gravityScale: rules.gravity || 1, extraDrag: (this.demons.leechCount || 0) * 0.1 };
     let steps = 0;
     while (this.acc >= STEP && steps < 4) {
       v.physicsStep(STEP, c, env);
@@ -425,6 +425,7 @@ export class Game {
     this.mirrored = on;
     this.canvas.style.transform = on ? 'scaleX(-1)' : '';
     this.input.setMirror(on);
+    this.fx.mirror = on;
   }
 
   _updateAim() {
@@ -772,7 +773,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------ menus
-  pause() { this.mode = 'pause'; this.menus.pause(); this._setMirror(false); }
+  pause() { this.mode = 'pause'; this.menus.pause(); this.hud.show(false); this._setMirror(false); }
   resume() { this.menus.close(); this.hud.show(true); this.mode = 'play'; }
   openMap() { this.mode = 'map'; this.map.show(); }
   closeMap() { this.map.hide(); this.mode = 'play'; }

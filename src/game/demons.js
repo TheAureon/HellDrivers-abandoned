@@ -144,7 +144,8 @@ export class Demons {
           d.attackCd = 1 / def.attackRate;
           vehicle.damageAt(tmpP, def.damage, {});
         }
-        if ((Math.abs(vehicle.yawRate) > 2.0 && vehicle.speed > 5) || vehicle.vel.y > 4 || ctx.shake) {
+        const spinning = Math.abs(vehicle.yawRate) > 1.3 && vehicle.speed > 2.5;
+        if ((spinning && Math.random() < dt * 2.5) || vehicle.vel.y > 4 || ctx.shake) {
           d.leech = null;
           d.airborne = true;
           d.vx = (Math.random() - 0.5) * 14; d.vz = (Math.random() - 0.5) * 14; d.vy = 7;
