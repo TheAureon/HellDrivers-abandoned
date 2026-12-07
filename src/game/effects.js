@@ -58,6 +58,26 @@ export class Effects {
     this.textRoot.className = 'floaters';
     uiRoot.appendChild(this.textRoot);
     this.texts = [];
+
+    // ---- soul orbs: glowing bits that fly from a kill into your car
+    const O = (this.O = 64);
+    this.oMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: '#ffd040' }), O);
+    this.oMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.oMesh.frustumCulled = false;
+    this.oMesh.count = 0;
+    scene.add(this.oMesh);
+    this.orbs = [];
+    this.orbTarget = null;   // a Vector3 the orbs home in on (the car)
+    this.onOrb = null;       // called each time one arrives
+  }
+
+  // Spawn n orbs that pop out, hang for a beat, then zip into orbTarget.
+  soulOrbs(x, y, z, n) {
+    for (let k = 0; k < n; k++) {
+      if (this.orbs.length >= this.O) this.orbs.shift();
+      const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 4;
+      this.orbs.push({ x, y: y + 0.6, z, vx: Math.cos(a) * sp, vy: 6 + Math.random() * 5, vz: Math.sin(a) * sp, t: 0, delay: 0.25 + k * 0.05 + Math.random() * 0.1, spin: Math.random() * 6 });
+    }
   }
 
   // ------------------------------------------------------------ particles
@@ -177,13 +197,16 @@ export class Effects {
   }
 
   // ------------------------------------------------------------ text
-  text(x, y, z, str, cls = '') {
+  // opts.scale makes it bigger, opts.life keeps it up longer
+  text(x, y, z, str, cls = '', opts = {}) {
     if (this.texts.length > 24) { const t = this.texts.shift(); t.el.remove(); }
     const el = document.createElement('div');
     el.className = 'floater ' + cls;
     el.textContent = str;
     this.textRoot.appendChild(el);
-    this.texts.push({ el, pos: new THREE.Vector3(x, y, z), life: 1.2, max: 1.2 });
+    const life = opts.life ?? 1.2;
+    const tilt = cls === 'souls' || cls === 'small' || cls === 'scrap' ? 0 : (Math.random() - 0.5) * 16;
+    this.texts.push({ el, pos: new THREE.Vector3(x, y, z), life, max: life, tilt, scale: opts.scale ?? 1, drift: (Math.random() - 0.5) * 1.2 });
   }
 
   // ------------------------------------------------------------ update
@@ -250,6 +273,38 @@ export class Effects {
       if (f.life <= 0) { this.scene.remove(f.m); f.m.material.dispose(); this.flashes.splice(i, 1); }
     }
 
+    // soul orbs
+    const tgt = this.orbTarget;
+    for (let i = this.orbs.length - 1; i >= 0; i--) {
+      const o = this.orbs[i];
+      o.t += dt; o.spin += dt * 10;
+      if (o.t < o.delay || !tgt) {
+        const dr = Math.exp(-3 * dt);
+        o.vx *= dr; o.vz *= dr; o.vy = o.vy * dr - 9 * dt;
+      } else {
+        // home in, accelerating
+        const dx = tgt.x - o.x, dy = tgt.y + 0.8 - o.y, dz = tgt.z - o.z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d < 1.2) { this.orbs.splice(i, 1); if (this.onOrb) this.onOrb(); continue; }
+        const pull = 30 + (o.t - o.delay) * 120;
+        const k = Math.exp(-6 * dt);
+        o.vx = o.vx * k + (dx / d) * pull * (1 - k) * 2;
+        o.vy = o.vy * k + (dy / d) * pull * (1 - k) * 2;
+        o.vz = o.vz * k + (dz / d) * pull * (1 - k) * 2;
+        if (o.t > o.delay + 2.5) { this.orbs.splice(i, 1); continue; }
+      }
+      o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+    }
+    for (let i = 0; i < this.orbs.length; i++) {
+      const o = this.orbs[i];
+      const s = 1 + Math.sin(o.spin * 2) * 0.25;
+      tmpQ.setFromAxisAngle(UP, o.spin);
+      tmpM.compose(tmpP.set(o.x, o.y, o.z), tmpQ, tmpS.set(s, s, s));
+      this.oMesh.setMatrixAt(i, tmpM);
+    }
+    this.oMesh.count = this.orbs.length;
+    this.oMesh.instanceMatrix.needsUpdate = true;
+
     // floating text
     const w = window.innerWidth, h = window.innerHeight;
     for (let i = this.texts.length - 1; i >= 0; i--) {
@@ -257,14 +312,22 @@ export class Effects {
       t.life -= dt;
       if (t.life <= 0) { t.el.remove(); this.texts.splice(i, 1); continue; }
       t.pos.y += dt * 1.5;
+      t.pos.x += dt * t.drift;
       tmpP.copy(t.pos).project(this.camera);
       if (tmpP.z > 1) { t.el.style.display = 'none'; continue; }
       t.el.style.display = '';
-      const k = 1 - t.life / t.max;
-      t.el.style.transform = `translate(${((this.mirror ? -tmpP.x : tmpP.x) * 0.5 + 0.5) * w}px, ${(-tmpP.y * 0.5 + 0.5) * h}px) translate(-50%, -50%) scale(${1 + (k < 0.15 ? (0.15 - k) * 4 : 0)})`;
+      // pop in with an overshoot, hold, then shrink away
+      const age = t.max - t.life;
+      const pop = age < 0.18 ? backOut(age / 0.18) : 1;
+      const out = t.life < 0.25 ? 0.6 + 0.4 * (t.life / 0.25) : 1;
+      const sc = t.scale * pop * out;
+      t.el.style.transform = `translate(${((this.mirror ? -tmpP.x : tmpP.x) * 0.5 + 0.5) * w}px, ${(-tmpP.y * 0.5 + 0.5) * h}px) translate(-50%, -50%) rotate(${t.tilt * (1 - age)}deg) scale(${sc.toFixed(3)})`;
       t.el.style.opacity = String(Math.min(1, t.life * 2.5));
     }
   }
 
-  clearText() { for (const t of this.texts) t.el.remove(); this.texts = []; }
+  clearText() { for (const t of this.texts) t.el.remove(); this.texts = []; this.orbs.length = 0; this.oMesh.count = 0; }
 }
+
+// 0 -> 1 with a springy overshoot past 1
+function backOut(x) { const c = 2.2; const t = x - 1; return 1 + (c + 1) * t * t * t + c * t * t; }

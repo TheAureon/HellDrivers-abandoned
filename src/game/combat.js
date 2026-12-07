@@ -2,6 +2,7 @@
 // Small demons splat. Heavy demons bounce you off. Spiky ones bite back.
 import * as THREE from 'three';
 import { RAM } from '../settings/combat.js';
+import { JUICE } from '../settings/juice.js';
 import { GRID } from '../settings/vehicle.js';
 import { cellToLocal } from './vehicle.js';
 import { play } from '../core/audio.js';
@@ -65,8 +66,11 @@ export class Combat {
       if (part) v.damagePartIndex(part.index, closing * RAM.selfDamageFactor * (def.mass / 1000) * (part.def.melee ? 0.5 : 1));
       else v.damageChassis(closing * RAM.selfDamageFactor * 0.5 * (def.mass / 1000));
       g.cam.addShake(Math.min(0.7, closing / 30));
+      g.cam.kick(-info.nx, 0.2, -info.nz, Math.min(1.2, closing / 15));
+      g.juice.hitStop(JUICE.bonkHitStop);
       play('crunch');
-      g.fx.text(d.x, d.y + def.radius * 2 + 1, d.z, 'BONK!', '');
+      g.fx.text(d.x, d.y + def.radius * 2 + 1, d.z, 'BONK!', '', { scale: 1.2 });
+      g.fx.sparks(contact.x, contact.y, contact.z, '#ffffff', 10);
       g.demons.damage(d, dmg, { cause: 'ram', vel });
       d.stun = 0.4;
       return;
@@ -119,6 +123,9 @@ export class Combat {
     if (part) v.damagePartIndex(part.index, closing * RAM.selfDamageFactor * 4 * (part.def.melee ? 0.5 : 1));
     else v.damageChassis(closing * RAM.selfDamageFactor * 2);
     g.cam.addShake(Math.min(0.8, closing / 25));
+    g.cam.kick(-info.nx, 0.2, -info.nz, Math.min(1.4, closing / 12));
+    g.juice.hitStop(JUICE.bonkHitStop * 1.3);
+    g.cam.punch(4);
     g.fx.sparks(v.pos.x + info.nx * 2, v.pos.y + 0.5, v.pos.z + info.nz * 2, '#ffd060', 12);
     g.fx.text(v.pos.x + info.nx * 3, v.pos.y + 3, v.pos.z + info.nz * 3, `-${Math.round(dmg)}`, '');
     play('crunch');

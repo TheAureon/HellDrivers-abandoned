@@ -361,6 +361,7 @@ export class Vehicle {
 
     // Move with collisions
     const desired = { x: vx * dt, y: vy * dt, z: vz * dt };
+    const fallVy = vy;
     this.kcc.computeColliderMovement(this.collider, desired, undefined, this.queryGroups);
     const mv = this.kcc.computedMovement();
     const wasGrounded = this.grounded;
@@ -390,6 +391,12 @@ export class Vehicle {
       }
     }
     if (lostSpeed > 9 && this.hooks.onCrash) this.hooks.onCrash(lostSpeed);
+    // air time & landings (for juice: thump, dust, "BIG AIR")
+    if (!this.grounded && !this.supported) this.airT = (this.airT || 0) + dt;
+    else {
+      if (!wasGrounded && this.airT > 0.2 && fallVy < -6 && this.hooks.onLand) this.hooks.onLand(-fallVy, this.airT);
+      this.airT = 0;
+    }
     if (this.grounded && !this.supported) {
       this.lastGroundVy = clamp(mv.y / dt, -30, 18);
       vy = this.lastGroundVy;

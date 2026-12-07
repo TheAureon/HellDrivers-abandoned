@@ -17,6 +17,8 @@ import { Vehicle } from './vehicle.js';
 import { Blueprint } from './blueprint.js';
 import { ChaseCamera } from './camera.js';
 import { Effects } from './effects.js';
+import { Juice } from './juice.js';
+import { JUICE } from '../settings/juice.js';
 import { Demons } from './demons.js';
 import { Weapons } from './weapons.js';
 import { Scrap } from './scrap.js';
@@ -49,9 +51,11 @@ export class Game {
 
     const uiRoot = document.getElementById('ui');
     this.fx = new Effects(this.scene, this.camera, uiRoot);
+    this.juice = new Juice(uiRoot, this.gfx);
     this.state = loadGame() || newGameState();
     this.demons = new Demons(this.scene, this.fx, {
       onKill: (d, cause) => this.onDemonKilled(d, cause),
+      onHit: (d, amount, opts, dead) => this.onDemonHit(d, amount, opts, dead),
       onContact: (d, info) => this.combat.demonContact(d, info),
       onShoot: (d, x, y, z) => this.weapons.enemyShoot(x, y, z, new THREE.Vector3(this.vehicle.pos.x, this.vehicle.pos.y + 0.4, this.vehicle.pos.z), { damage: d.def.shotDamage, color: d.def.shotColor, burn: d.def.burns, leadVel: this.vehicle.vel }),
     });
@@ -75,6 +79,16 @@ export class Game {
     this.combat = new Combat(this);
     this.vehicle = new Vehicle(this.scene, physics, this.state.blueprint, this._vehicleHooks());
     this.cam = new ChaseCamera(this.camera);
+    this.fx.orbTarget = this.vehicle.pos;
+    this.orbChain = 0;
+    this.orbLast = 0;
+    this.fx.onOrb = () => {
+      const now = performance.now();
+      this.orbChain = now - this.orbLast < 400 ? this.orbChain + 1 : 0;
+      this.orbLast = now;
+      play('orb', { pitch: 1 + Math.min(this.orbChain, 16) * 0.06 });
+      this.hud.pulseSouls();
+    };
 
     this.hud = new HUD(uiRoot);
     this.dialogue = new Dialogue(uiRoot);
@@ -94,6 +108,7 @@ export class Game {
     this.saveT = 0;
     this.combo = 0;
     this.comboT = 0;
+    this.comboSouls = 0;
     this.repairing = false;
     this.repairT = 0;
     this.mirrorT = 0;
@@ -118,6 +133,8 @@ export class Game {
         play('partBreak');
         this.state.stats.partsLost++;
         this.cam.addShake(0.25);
+        this.juice.hitStop(JUICE.partLostHitStop);
+        this.juice.flash('#ff2010', 0.18);
       },
       onPartHit: () => play('partHit'),
       onHurt: (a) => this.hud.hurtFlash(a),
@@ -126,6 +143,8 @@ export class Game {
         play('crunch');
         this.cam.addShake(Math.min(0.8, speed / 30));
         const v = this.vehicle;
+        if (speed > 16) this.juice.hitStop(JUICE.crashHitStop * Math.min(2, speed / 20));
+        this.cam.kick(Math.sin(v.yaw), 0, Math.cos(v.yaw), Math.min(1.2, speed / 25));
         const front = new THREE.Vector3(v.pos.x + Math.sin(v.yaw) * 2, v.pos.y, v.pos.z + Math.cos(v.yaw) * 2);
         v.damageAt(front, (speed - 8) * 2.2 * Math.sqrt(v.mass / 1500));
         this.fx.sparks(front.x, front.y, front.z, '#ffd060', 10);
@@ -134,6 +153,27 @@ export class Game {
         play('jump');
         const p = this.vehicle.pos;
         this.fx.burst(p.x, p.y - 0.5, p.z, { count: 16, color: '#ffb040', color2: '#5a5a5a', speed: 6, size: 0.4, life: 0.5, up: -0.5 });
+        this.cam.punch(5);
+      },
+      onLand: (impact, airT) => {
+        const v = this.vehicle, p = v.pos;
+        const k = Math.min(1, impact / 25);
+        play('land', { vol: 0.4 + k * 0.6, pitch: 1.2 - k * 0.4 });
+        this.cam.addShake(0.1 + k * 0.35);
+        this.cam.kick(0, -1, 0, 0.3 + k * 0.6);
+        const col = this.currentRegion ? this.currentRegion.def.palette.ground2 : '#6a5a4a';
+        this.fx.burst(p.x, p.y - 0.6, p.z, { count: Math.round(8 + k * 18), color: col, color2: '#3a3030', speed: 4 + k * 6, up: 0.15, size: 0.4, life: 0.7, gravity: 4, drag: 2, grow: 1 });
+        if (impact > 14) this.fx.ring(p.x, p.y - 0.8, p.z, 3 + k * 4, '#d0b080', 0.5);
+        if (airT > JUICE.landingMinAir) {
+          const secs = airT.toFixed(1);
+          this.fx.text(p.x, p.y + 3, p.z, airT > 1.4 ? `HUGE AIR! ${secs}s` : `BIG AIR ${secs}s`, 'air', { scale: Math.min(1.6, 0.8 + airT * 0.4) });
+          play('bigAir', { pitch: Math.min(1.5, 0.9 + airT * 0.2) });
+          const st = this.state.stats;
+          if (!st.bestAir || airT > st.bestAir) {
+            if (st.bestAir) this.hud.toast(`New best air time: ${secs}s!`, 'gold', 2.5);
+            st.bestAir = airT;
+          }
+        }
       },
     };
   }
@@ -152,6 +192,7 @@ export class Game {
   }
 
   applyGraphics() {
+    this.cam.shakeScale = this.gfx.shake ?? 1;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, PERFORMANCE.maxPixelRatio) * this.gfx.res);
     this.renderer.setSize(innerWidth, innerHeight);
     if (this.renderer.shadowMap.enabled !== this.gfx.shadows) {
@@ -270,7 +311,10 @@ export class Game {
     }
     if (this.mode === 'wrecked' && I.hit('Enter', 'Space')) this.towAfterWreck();
 
-    if (this.mode === 'play') this.simulate(dt);
+    // hit-stop / slow motion: the world runs slower, the camera and UI don't
+    const ts = this.juice.scale(dt);
+    const sdt = this.mode === 'play' ? dt * ts : dt;
+    if (this.mode === 'play') this.simulate(sdt);
     else if (this.mode === 'build') this.builder.update(dt);
     else if (this.mode === 'dialogue') {
       if (I.hit('KeyH', 'MouseMiddle')) { play('honk'); this.dialogue.honk(); }
@@ -285,7 +329,7 @@ export class Game {
     this.world.terrain.animate(this.time);
     this.world.walls.animate(this.time);
     this.npcs.update(dt, this.time, (id) => this.progress.questStatus(id));
-    this.fx.update(this.mode === 'play' ? dt : this.mode === 'title' ? dt : 0);
+    this.fx.update(this.mode === 'play' ? sdt : this.mode === 'title' ? dt : 0);
     this.demons.render(this.time);
     this.weapons.render();
     if (this.mode === 'play' || this.mode === 'dialogue') this.hud.update(dt, this);
@@ -404,7 +448,15 @@ export class Game {
     if (!this.repairing && v.needsRepair() && this.state.scrap > 0 && !near && v.speed < 1 && !this.bosses.active) this.promptHtml = '<kbd>R</kbd> Repair from the driver\'s seat';
 
     // ---- combo timer
-    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+    if (this.comboT > 0) {
+      this.comboT -= dt;
+      if (this.combo >= 2) { this.hud.comboT = this.comboT; this.hud.comboMax = RAM.splatComboWindow; } // bar follows game time (slow-mo too)
+      if (this.comboT <= 0) {
+        if (this.combo >= 3) { this.hud.comboEnd(this.combo, this.comboSouls); play('cashout'); }
+        this.combo = 0;
+        this.comboSouls = 0;
+      }
+    }
 
     // stuck detector: offer a free tow back to the road
     if (Math.abs(c.throttle) > 0 && v.speed < 0.8 && !this.repairing) this.stuckT = (this.stuckT || 0) + dt;
@@ -512,26 +564,81 @@ export class Game {
       if (this.combo > s.stats.bestCombo) s.stats.bestCombo = this.combo;
       souls *= 1 + (this.combo - 1) * ECONOMY.splatComboBonus;
       const words = ['SPLAT!', 'SQUISH!', 'CRUNCH!', 'SPLORT!', 'ROADKILL!', 'SMOOSH!', 'GLORP!'];
-      this.fx.text(d.x, d.y + 2.5, d.z, d.def.mass > 500 ? 'CRUNCH!' : words[Math.floor(Math.random() * words.length)], 'splat');
-      if (this.combo >= 2) this.hud.combo(this.combo, 'SPLAT');
+      const big = d.def.mass > 500;
+      this.fx.text(d.x, d.y + 2.5, d.z, big ? 'CRUNCH!' : words[Math.floor(Math.random() * words.length)], 'splat', { scale: Math.min(1.8, (big ? 1.3 : 1) + this.combo * 0.04) });
+      if (this.combo >= 2) {
+        this.hud.combo(this.combo, 'SPLAT', RAM.splatComboWindow, Math.round((this.combo - 1) * ECONOMY.splatComboBonus * 100));
+        play('comboTick', { pitch: Math.pow(2, Math.min(this.combo - 2, 24) / 12) });
+      }
+      this._splatJuice(d, big);
       this._questEvents(this.progress.event({ type: 'splat' }));
+    } else {
+      this.hud.hitmarker(true);
+      play('killConfirm');
+      this.cam.addShake(d.def.mass > 200 ? 0.15 : 0.05);
+      if (d.def.mass > 200) { this.juice.hitStop(JUICE.shotKillHitStop); this.cam.punch(2); }
+      this.fx.flash(d.x, d.y + d.def.radius, d.z, d.def.radius * 1.6, '#ffffff');
     }
     if (d.fromBoss) souls *= 0.3;
     souls = Math.max(1, Math.round(souls));
     s.souls += souls;
-    this.fx.text(d.x + 0.5, d.y + 1.5, d.z, `+${souls}`, 'souls');
+    if (cause === 'ram' && this.combo >= 1) this.comboSouls += souls;
+    this.fx.text(d.x + 0.5, d.y + 1.5, d.z, `+${souls}`, 'souls', { scale: Math.min(1.6, 0.9 + souls / 60) });
+    this.fx.soulOrbs(d.x, d.y, d.z, Math.max(1, Math.min(JUICE.soulOrbs, Math.round(Math.sqrt(souls)))));
     play('coin');
     this._questEvents(this.progress.event({ type: 'kill', demon: d.type }));
     const drop = d.def.scrapDrop || (Math.random() < ECONOMY.scrapFromDemonChance ? 1 : 0);
     if (drop) this.scrap.addPile(d.x, d.y + 0.5, d.z, drop);
   }
 
+  // Every splat: freeze-frame, camera jolt in the direction you hit it, a flash, and combo milestones
+  _splatJuice(d, big) {
+    const v = this.vehicle;
+    const sp = Math.max(1, v.speed);
+    const dx = v.vel.x / sp, dz = v.vel.z / sp;
+    this.juice.hitStop((big ? JUICE.bigSplatHitStop : JUICE.splatHitStop) + Math.min(this.combo, 15) * JUICE.comboHitStopBonus);
+    this.cam.kick(dx, 0.15, dz, JUICE.cameraKick * (big ? 1.6 : 1));
+    this.cam.punch(big ? JUICE.fovPunchBig : JUICE.fovPunchSplat);
+    this.cam.addShake(big ? 0.35 : 0.12);
+    this.fx.flash(d.x, d.y + d.def.radius, d.z, d.def.radius * (big ? 3 : 2), '#ffe0d0');
+    this.fx.ring(d.x, d.y, d.z, 2 + d.def.radius * 2.5, '#a00808', 0.35);
+    // spray blood forward along your path
+    this.fx.burst(d.x, d.y + 0.5, d.z, { count: big ? 26 : 12, color: '#b00c0c', color2: '#ff3a2a', speed: 9 + sp * 0.3, dir: { x: dx, y: 0.5, z: dz }, size: 0.18, life: 0.7 });
+    if (big) this.juice.flash('#ff3010', 0.12);
+    const m = JUICE.milestones.find((x) => x.at === this.combo);
+    if (m) {
+      const order = this.currentRegion ? this.currentRegion.def.order : 1;
+      const bonus = m.bonus * order;
+      this.state.souls += bonus;
+      this.comboSouls += bonus;
+      this.hud.milestone(m.word, `+${bonus} souls`);
+      this.juice.slowMo(0.9, 0.3);
+      this.juice.flash('#ffd040', 0.25);
+      this.cam.punch(10);
+      play('milestone');
+      this.fx.soulOrbs(d.x, d.y, d.z, JUICE.soulOrbs * 2);
+    }
+  }
+
+  // Any damage to a demon from a gun: crosshair tick (the kill gets its own feedback)
+  onDemonHit(d, amount, opts, dead) {
+    if (dead || opts.cause === 'ram') return;
+    this.hud.hitmarker(false);
+    play('hitmarker');
+  }
+
   onNestDestroyed(n) {
     const s = this.state;
     s.nestsDestroyed[n.id] = true;
     s.souls += ECONOMY.nestReward * n.region.def.order;
-    this.fx.text(n.x, n.y + 4, n.z, `NEST DESTROYED +${ECONOMY.nestReward * n.region.def.order}`, 'big');
+    this.fx.text(n.x, n.y + 4, n.z, `NEST DESTROYED +${ECONOMY.nestReward * n.region.def.order}`, 'big', { life: 2 });
     this.cam.addShake(0.6);
+    this.juice.hitStop(0.12);
+    this.juice.slowMo(0.8, 0.35);
+    this.juice.flash('#ff9030', 0.35);
+    this.cam.punch(8);
+    play('slowmo');
+    this.fx.soulOrbs(n.x, n.y + 2, n.z, 16);
     for (const d of this.demons.list) if (d.nest === n.id) d.nest = null;
     this.scrap.addPile(n.x + 2, n.y, n.z, 4);
     if (this.nests.aliveIn(n.region.id) === 0) {
@@ -570,7 +677,12 @@ export class Game {
     const unl = [...chassis, ...parts];
     this.hud.banner('BOSS DEFEATED!', `+${b.def.reward.souls} souls`, unl.length ? `<b>Now in shops:</b> ${unl.join(', ')}` : '', 7);
     play('victory');
+    play('slowmo');
     this.cam.addShake(1);
+    this.juice.slowMo(2.2, 0.15);
+    this.juice.flash('#ffffff', 0.7);
+    this.cam.punch(14);
+    this.fx.soulOrbs(b.x, b.y + 2, b.z, 40);
     this._updateBarriers();
     const next = this.world.regions[r.idx + 1];
     if (next && this.progress.isUnlocked(next)) setTimeout(() => this.hud.toast(`The gate to ${next.def.name} is open!`, 'gold', 5), 3000);
@@ -590,6 +702,8 @@ export class Game {
     this.fx.explosion(v.pos.x, v.pos.y + 1, v.pos.z, 8);
     play('bigExplosion');
     this.cam.addShake(1);
+    this.juice.slowMo(1.4, 0.2);
+    this.juice.flash('#ff0000', 0.45);
     // everything falls off
     for (let i = 0; i < v.bp.parts.length; i++) if (!v.bp.parts[i].missing) { v.invuln = 0; v.breakPart(i); }
     setTimeout(() => {
@@ -852,6 +966,6 @@ export class Game {
 }
 
 function loadGfx() {
-  const d = { shadows: PERFORMANCE.shadows, res: 1 };
+  const d = { shadows: PERFORMANCE.shadows, res: 1, shake: 1, hitstop: true };
   try { return { ...d, ...(JSON.parse(localStorage.getItem('helldrive-gfx') || 'null') || {}) }; } catch { return d; }
 }

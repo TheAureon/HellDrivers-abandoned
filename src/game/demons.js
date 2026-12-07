@@ -88,7 +88,9 @@ export class Demons {
     d.hp -= amount;
     d.flash = 1;
     if (opts.burn && !d.def.fireImmune) d.burn = 3;
-    if (d.hp <= 0) { this.kill(d, opts.cause || 'shot', opts.vel); return true; }
+    const dead = d.hp <= 0;
+    this.hooks.onHit && this.hooks.onHit(d, amount, opts, dead);
+    if (dead) { this.kill(d, opts.cause || 'shot', opts.vel); return true; }
     return false;
   }
 
