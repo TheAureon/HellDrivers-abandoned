@@ -57,6 +57,7 @@ All the important numbers live in clearly labelled settings files:
 | `src/settings/vehicle.js` | Speed, acceleration, steering, grip, drift, weight effects, gravity, boost, jump, floating, surfaces (ice, mud...), liquids (lava damage...), camera |
 | `src/settings/combat.js` | Ramming damage, bouncing off big demons, spiky demons, part damage, demon AI, boss arenas |
 | `src/settings/economy.js` | Starting money, rewards, repair costs, tow costs, wreck penalty |
+| `src/settings/retention.js` | Daily challenges and streak bonus, elite demons and their bounties, close calls, badges |
 | `src/settings/juice.js` | Game feel: hit-stop lengths, camera kick and FOV punch, soul orbs, combo milestones and their bonuses |
 | `src/settings/world.js` | World size, view distance, **performance caps** (max demons, particles...), shadows |
 | `src/data/parts.js` | Every part and chassis: price, weight, HP, damage, fire rate, unlock rule, description |

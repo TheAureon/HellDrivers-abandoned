@@ -19,6 +19,8 @@ import { ChaseCamera } from './camera.js';
 import { Effects } from './effects.js';
 import { Juice } from './juice.js';
 import { JUICE } from '../settings/juice.js';
+import { Retention } from './retention.js';
+import { ELITE, CLOSE_CALL } from '../settings/retention.js';
 import { Demons } from './demons.js';
 import { Weapons } from './weapons.js';
 import { Scrap } from './scrap.js';
@@ -61,6 +63,7 @@ export class Game {
     });
     this.weapons = new Weapons(this.scene, this.fx, this.demons, {
       onRecoil: (a) => this.cam.addShake(a),
+      onNearMiss: (shot) => this.onCloseCall(shot),
       onExplosion: (x, y, z, r) => { const d = Math.hypot(x - this.vehicle.pos.x, z - this.vehicle.pos.z); if (d < 30) this.cam.addShake(Math.min(0.4, r / d * 0.3)); },
     });
     this.scrap = new Scrap(this.scene, physics, this.fx);
@@ -96,6 +99,8 @@ export class Game {
     this.builder = new Builder(uiRoot, this);
     this.map = new MapView(uiRoot, this);
     this.menus = new Menus(uiRoot, this);
+    this.retention = new Retention(this);
+    this.retention.seedFrom(this.state);
 
     this.raycaster = new THREE.Raycaster();
     this.aim = { point: new THREE.Vector3(), target: null };
@@ -174,6 +179,7 @@ export class Game {
             st.bestAir = airT;
           }
         }
+        if (airT > 0.5) this.retention.event('air', +airT.toFixed(2));
       },
     };
   }
@@ -434,6 +440,7 @@ export class Game {
       this.state.scrap += got;
       this.fx.text(v.pos.x, v.pos.y + 2.5, v.pos.z, `+${got} scrap`, 'scrap');
       this._questEvents(this.progress.event({ type: 'scrap', amount: got }));
+      this.retention.event('scrap', got);
     }
     setMusicIntensity(this.bosses.active ? 1 : clamp(this.demons.count / 25, 0.1, 0.8));
 
@@ -471,6 +478,8 @@ export class Game {
 
     this.saveT += dt;
     if (this.saveT > 20) { this.saveT = 0; this.save(); }
+    this.retentionT = (this.retentionT || 0) + dt;
+    if (this.retentionT > 3) { this.retentionT = 0; this.retention.tick(); }
   }
 
   _setMirror(on) {
@@ -535,7 +544,11 @@ export class Game {
       if (!def.swim && !def.flying && wet && lq.type !== 'water' && lq.type !== 'blood' && !def.fireImmune) continue;
       if (T.heightAt(x, z) < -20) continue;
       const pack = def.mass < 200 ? 1 + Math.floor(Math.random() * 3) : 1;
-      for (let k = 0; k < pack; k++) this.demons.spawn(type, x + (Math.random() - 0.5) * 5, z + (Math.random() - 0.5) * 5, T);
+      for (let k = 0; k < pack; k++) {
+        const elite = def.behavior !== 'leech' && def.behavior !== 'turret' && Math.random() < ELITE.chance;
+        const d = this.demons.spawn(type, x + (Math.random() - 0.5) * 5, z + (Math.random() - 0.5) * 5, T, elite ? { elite: true, hpMul: ELITE.hpMul } : {});
+        if (d && elite && Math.hypot(x - v.pos.x, z - v.pos.z) < 90) this.hud.toast(`★ An elite ${niceName(type)} is nearby (gold dot on the minimap)`, 'gold', 3);
+      }
       return;
     }
   }
@@ -572,7 +585,10 @@ export class Game {
       }
       this._splatJuice(d, big);
       this._questEvents(this.progress.event({ type: 'splat' }));
+      this.retention.event('splat');
+      this.retention.event('combo', this.combo);
     } else {
+      this.retention.event('shotKill');
       this.hud.hitmarker(true);
       play('killConfirm');
       this.cam.addShake(d.def.mass > 200 ? 0.15 : 0.05);
@@ -580,6 +596,7 @@ export class Game {
       this.fx.flash(d.x, d.y + d.def.radius, d.z, d.def.radius * 1.6, '#ffffff');
     }
     if (d.fromBoss) souls *= 0.3;
+    if (d.elite) souls *= ELITE.soulMul;
     souls = Math.max(1, Math.round(souls));
     s.souls += souls;
     if (cause === 'ram' && this.combo >= 1) this.comboSouls += souls;
@@ -589,6 +606,41 @@ export class Game {
     this._questEvents(this.progress.event({ type: 'kill', demon: d.type }));
     const drop = d.def.scrapDrop || (Math.random() < ECONOMY.scrapFromDemonChance ? 1 : 0);
     if (drop) this.scrap.addPile(d.x, d.y + 0.5, d.z, drop);
+    if (d.elite) this._eliteBounty(d);
+  }
+
+  // Elite demon down: a bounty roll, a scrap chest and a big moment
+  _eliteBounty(d) {
+    const order = this.currentRegion ? this.currentRegion.def.order : 1;
+    const roll = weightedPick(ELITE.bounty.map((b) => ({ ...b, weight: b.w })), Math.random());
+    const souls = roll.souls * order;
+    this.state.souls += souls;
+    this.scrap.addPile(d.x + 1, d.y + 0.5, d.z, ELITE.scrap);
+    this.hud.bountyRoll(souls, roll.jackpot);
+    this.juice.slowMo(roll.jackpot ? 1.4 : 0.8, 0.3);
+    this.juice.flash('#ffd040', roll.jackpot ? 0.5 : 0.3);
+    this.cam.punch(10);
+    play('milestone');
+    setTimeout(() => play(roll.jackpot ? 'victory' : 'cashout'), 900);
+    this.fx.ring(d.x, d.y, d.z, 8, '#ffd040', 0.6);
+    this.fx.soulOrbs(d.x, d.y, d.z, roll.jackpot ? 30 : 14);
+    this.retention.event('elite');
+  }
+
+  // An enemy shot just missed you while you were moving: small reward
+  onCloseCall(shot) {
+    const v = this.vehicle;
+    if (v.speed < CLOSE_CALL.minSpeed || v.wrecked) return;
+    const now = this.time;
+    if (now - (this.lastCloseCall || -9) < CLOSE_CALL.cooldown) return;
+    this.lastCloseCall = now;
+    const order = this.currentRegion ? this.currentRegion.def.order : 1;
+    const souls = CLOSE_CALL.souls * order;
+    this.state.souls += souls;
+    this.fx.text(shot.pos.x, shot.pos.y + 1, shot.pos.z, `CLOSE CALL! +${souls}`, 'close');
+    play('bigAir', { pitch: 1.3 });
+    this.juice.hitStop(0.03);
+    this.retention.event('closeCall');
   }
 
   // Every splat: freeze-frame, camera jolt in the direction you hit it, a flash, and combo milestones
@@ -629,6 +681,7 @@ export class Game {
 
   onNestDestroyed(n) {
     const s = this.state;
+    this.retention.event('nest');
     s.nestsDestroyed[n.id] = true;
     s.souls += ECONOMY.nestReward * n.region.def.order;
     this.fx.text(n.x, n.y + 4, n.z, `NEST DESTROYED +${ECONOMY.nestReward * n.region.def.order}`, 'big', { life: 2 });
@@ -669,6 +722,7 @@ export class Game {
   onBossDefeated(b) {
     const s = this.state, r = b.region;
     if (!s.bossesBeaten.includes(r.id)) s.bossesBeaten.push(r.id);
+    this.retention.event('boss');
     s.souls += b.def.reward.souls;
     this.hud.subtitle(b.def.name, b.def.defeat, 5);
     const token = 'boss:' + r.id;
@@ -699,6 +753,7 @@ export class Game {
     const v = this.vehicle;
     this.repairing = false;
     this.state.stats.wrecks++;
+    this.retention.event('wreck');
     this.fx.explosion(v.pos.x, v.pos.y + 1, v.pos.z, 8);
     play('bigExplosion');
     this.cam.addShake(1);
@@ -788,6 +843,7 @@ export class Game {
   honk(npc) {
     const v = this.vehicle;
     this.state.stats.honks++;
+    this.retention.event('honk');
     if (v.stats.hornBlast > 0) {
       play('bigHonk');
       this.fx.ring(v.pos.x, v.pos.y - 0.5, v.pos.z, 16, '#ffd040', 0.5);
@@ -961,6 +1017,7 @@ export class Game {
       if (st && st.state === 'active') lines.push(`<b>QUEST</b> ${this.progress.objectiveText(q)}`);
       if (st && st.state === 'complete') lines.push(`<b>QUEST</b> Return to ${q.giver.name} ✔`);
     }
+    lines.push(...this.retention.hudLines());
     return lines.join('<br>');
   }
 }
@@ -969,3 +1026,5 @@ function loadGfx() {
   const d = { shadows: PERFORMANCE.shadows, res: 1, shake: 1, hitstop: true };
   try { return { ...d, ...(JSON.parse(localStorage.getItem('helldrive-gfx') || 'null') || {}) }; } catch { return d; }
 }
+
+function niceName(id) { return id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); }

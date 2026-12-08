@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { PERFORMANCE } from '../settings/world.js';
 import { DEMON_AI } from '../settings/combat.js';
+import { CLOSE_CALL } from '../settings/retention.js';
 import { play } from '../core/audio.js';
 import { clamp, dampAngle } from '../core/util.js';
 
@@ -244,6 +245,7 @@ export class Weapons {
       if (!dead && Math.abs(ldx) < 8 && Math.abs(ldz) < 8 && ldy > -1.5 && ldy < hull.top + 0.6) {
         const lx = ldx * cy - ldz * sy, lz = ldx * sy + ldz * cy;
         if (lx > hull.minX - 0.3 && lx < hull.maxX + 0.3 && lz > hull.minZ - 0.3 && lz < hull.maxZ + 0.3) {
+          s.near = false;
           vehicle.damageAt(s.pos, s.dmg, { burn: s.burn });
           this.fx.burst(s.pos.x, s.pos.y, s.pos.z, { count: 6, color: '#' + s.color.getHexString(), speed: 4, size: 0.2, life: 0.3 });
           dead = true;
@@ -252,6 +254,13 @@ export class Weapons {
       if (!dead && s.pos.y < terrain.heightAt(s.pos.x, s.pos.z)) {
         dead = true;
         this.fx.burst(s.pos.x, s.pos.y + 0.2, s.pos.z, { count: 4, color: '#' + s.color.getHexString(), speed: 3, size: 0.2, life: 0.3 });
+      }
+      // close call: a shot that came within a whisker of the car and flew on
+      if (!dead) {
+        const dist = Math.hypot(ldx, ldz);
+        const edge = hull.radius + CLOSE_CALL.distance;
+        if (dist < edge && Math.abs(ldy) < hull.top + 1.5) s.near = true;
+        else if (s.near && dist > edge + 1) { s.near = false; s.passed = true; if (this.hooks.onNearMiss) this.hooks.onNearMiss(s); }
       }
       if (dead) this.enemyShots.splice(i, 1);
     }
