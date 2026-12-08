@@ -27,7 +27,8 @@ export class HUD {
       <canvas class="minimap" width="190" height="190"></canvas>
       <div class="crosshair"></div>
       <div class="prompt"></div>
-      <div class="combo hidden"></div>
+      <div class="combo hidden"><div class="ctext"></div><div class="ctimer"><div></div></div></div>
+      <div class="milestone hidden"></div>
       <div class="repairing hidden">🔧 REPAIRING 🔧<small>The driver leans out the window with a wrench. (This does NOT count as getting out.)</small></div>
       <div class="subtitle hidden"></div>
       <div class="banner hidden"></div>
@@ -46,7 +47,36 @@ export class HUD {
     this.comboT = 0;
     this.hurt = 0;
     this._last = {};
+    this.shown = { souls: null, scrap: null }; // what the counters show (they count up)
+    this.el.ctext = q('.combo .ctext');
+    this.el.ctimer = q('.combo .ctimer div');
+    this.el.milestone = q('.milestone');
+    this.comboMax = 1.6;
+    this.milestoneT = 0;
   }
+
+  // restart a CSS animation class on an element
+  _bump(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+  // Crosshair feedback: a tick when you hit, a red X when you kill
+  hitmarker(kill = false) {
+    const c = this.el.crosshair;
+    this._bump(c, kill ? 'kill' : 'hit');
+    clearTimeout(this._hmT);
+    this._hmT = setTimeout(() => c.classList.remove('hit', 'kill'), kill ? 260 : 110);
+  }
+
+  // A big centered word for combo milestones etc.
+  milestone(word, sub = '') {
+    const m = this.el.milestone;
+    m.innerHTML = `${word}${sub ? `<small>${sub}</small>` : ''}`;
+    m.classList.remove('hidden');
+    this._bump(m, 'show');
+    this.milestoneT = 1.8;
+    if (this.bannerT > 0.5) this.bannerT = 0.5; // they share the top of the screen
+  }
+
+  pulseSouls() { this._bump(this.el.souls.parentElement, 'pop'); }
 
   show(v) { this.root.classList.toggle('hidden', !v); }
 
@@ -76,12 +106,25 @@ export class HUD {
     this.bannerT = time;
   }
 
-  combo(n, label) {
-    this.el.combo.innerHTML = `${label} x${n}!<small>combo bonus</small>`;
-    this.el.combo.classList.remove('hidden');
-    this.el.combo.style.transform = `rotate(-8deg) scale(${1.2 + Math.min(n, 10) * 0.03})`;
-    setTimeout(() => (this.el.combo.style.transform = 'rotate(-8deg) scale(1)'), 90);
-    this.comboT = 1.6;
+  // window = seconds until the combo runs out (drawn as a draining bar)
+  combo(n, label, window = 1.6, bonusPct = 0) {
+    const c = this.el.combo;
+    this.el.ctext.innerHTML = `${label} x${n}!<small>${bonusPct > 0 ? `+${bonusPct}% souls` : 'combo bonus'}</small>`;
+    c.classList.remove('hidden');
+    // hotter colours the longer it goes
+    c.dataset.heat = n >= 25 ? '4' : n >= 15 ? '3' : n >= 10 ? '2' : n >= 5 ? '1' : '0';
+    c.style.setProperty('--cs', String(1 + Math.min(n, 30) * 0.025));
+    this._bump(c, 'pop');
+    this.comboT = this.comboMax = window;
+  }
+
+  // Combo ended: show what it was worth for a moment
+  comboEnd(n, souls) {
+    const c = this.el.combo;
+    this.el.ctext.innerHTML = `x${n} COMBO<small>+${formatNumber(souls)} souls banked</small>`;
+    c.classList.remove('hidden');
+    this._bump(c, 'cashout');
+    this.comboT = this.comboMax = 1.3;
   }
 
   bossBar(b) {
@@ -96,8 +139,18 @@ export class HUD {
 
   update(dt, g) {
     const s = g.state, v = g.vehicle;
-    this.set('souls', Math.floor(s.souls), (x) => (this.el.souls.textContent = formatNumber(x)));
-    this.set('scrap', Math.floor(s.scrap), (x) => (this.el.scrap.textContent = formatNumber(x)));
+    // counters roll up to the real value instead of jumping (and jump straight down when spending)
+    for (const k of ['souls', 'scrap']) {
+      const real = Math.floor(s[k]);
+      let shown = this.shown[k];
+      if (shown === null || real < shown) shown = real;
+      else if (shown < real) {
+        shown = Math.min(real, shown + Math.max(1, (real - shown) * Math.min(1, dt * 8)));
+        if (Math.floor(shown) === real) this._bump(this.el[k].parentElement, 'pop');
+      }
+      this.shown[k] = shown;
+      this.set(k, Math.floor(shown), (x) => (this.el[k].textContent = formatNumber(x)));
+    }
     this.set('region', g.currentRegion ? g.currentRegion.def.name : '', (x) => (this.el.region.textContent = x));
     this.set('speed', Math.round(v.speed * 3.6), (x) => (this.el.speed.textContent = x));
     const ch = v.bp.chassis;
@@ -125,7 +178,12 @@ export class HUD {
       if (this.bannerT < 0.8) this.el.banner.style.opacity = String(Math.max(0, this.bannerT / 0.8));
       if (this.bannerT <= 0) this.el.banner.classList.add('hidden');
     }
-    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.el.combo.classList.add('hidden'); }
+    if (this.comboT > 0) {
+      this.comboT -= dt;
+      this.el.ctimer.style.transform = `scaleX(${Math.max(0, this.comboT / this.comboMax).toFixed(3)})`;
+      if (this.comboT <= 0) this.el.combo.classList.add('hidden');
+    }
+    if (this.milestoneT > 0) { this.milestoneT -= dt; if (this.milestoneT <= 0) this.el.milestone.classList.add('hidden'); }
     this.hurt = Math.max(0, this.hurt - dt * 2);
     const low = v.bp.chassisHp / ch.hp < 0.25 ? 0.35 + Math.sin(performance.now() / 150) * 0.15 : 0;
     this.el.vignette.style.boxShadow = `inset 0 0 160px 40px rgba(255, 0, 0, ${Math.max(this.hurt * 0.6, low)})`;

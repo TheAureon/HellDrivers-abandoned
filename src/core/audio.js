@@ -1,6 +1,8 @@
 // All sounds are generated on the fly with the Web Audio API - no sound files needed.
 let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
 let engine = null;
+// per-play() pitch and volume multipliers (set around each sound call)
+let pitchMul = 1, volMul = 1;
 const lastPlayed = {};
 export const audioSettings = { master: 0.7, music: 0.35, sfx: 0.8 };
 
@@ -54,20 +56,20 @@ function noise(t, dur, { type = 'lowpass', freq = 1000, freqEnd = null, q = 1, v
   const src = ctx.createBufferSource();
   src.buffer = noiseBuf;
   const f = ctx.createBiquadFilter();
-  f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
-  if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+  f.type = type; f.frequency.setValueAtTime(freq * pitchMul, t); f.Q.value = q;
+  if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd * pitchMul, t + dur);
   const g = ctx.createGain();
-  env(g, t, attack, vol, dur);
+  env(g, t, attack, Math.max(0.0002, vol * volMul), dur);
   src.connect(f); f.connect(g); g.connect(sfxBus);
   src.start(t, Math.random() * 0.5); src.stop(t + dur + attack + 0.05);
 }
 
 function tone(t, dur, { type = 'square', freq = 440, freqEnd = null, vol = 0.2, attack = 0.005, detune = 0 } = {}) {
   const o = ctx.createOscillator();
-  o.type = type; o.frequency.setValueAtTime(freq, t); o.detune.value = detune;
-  if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+  o.type = type; o.frequency.setValueAtTime(freq * pitchMul, t); o.detune.value = detune;
+  if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd * pitchMul, t + dur);
   const g = ctx.createGain();
-  env(g, t, attack, vol, dur);
+  env(g, t, attack, Math.max(0.0002, vol * volMul), dur);
   o.connect(g); g.connect(sfxBus);
   o.start(t); o.stop(t + dur + attack + 0.05);
 }
@@ -108,21 +110,34 @@ const SOUNDS = {
   sizzle: (t) => { noise(t, 0.25, { type: 'highpass', freq: 3000, vol: 0.12 }); },
   splash: (t) => { noise(t, 0.4, { type: 'lowpass', freq: 1500, freqEnd: 300, vol: 0.4 }); },
   zap: (t) => { tone(t, 0.08, { type: 'sawtooth', freq: 2000, freqEnd: 800, vol: 0.08 }); },
+  // ---- juice: feedback sounds
+  hitmarker: (t) => { tone(t, 0.03, { type: 'square', freq: 2400, freqEnd: 1800, vol: 0.05 }); },
+  killConfirm: (t) => { tone(t, 0.05, { type: 'square', freq: 1500, vol: 0.07 }); tone(t + 0.04, 0.09, { type: 'square', freq: 2250, vol: 0.06 }); tone(t, 0.12, { type: 'sine', freq: 160, freqEnd: 60, vol: 0.35 }); },
+  comboTick: (t) => { tone(t, 0.09, { type: 'square', freq: 660, vol: 0.09 }); tone(t, 0.12, { type: 'triangle', freq: 1320, vol: 0.07 }); },
+  orb: (t) => { tone(t, 0.07, { type: 'sine', freq: 1500, freqEnd: 2100, vol: 0.08 }); tone(t, 0.1, { type: 'triangle', freq: 3000, vol: 0.03 }); },
+  milestone: (t) => { [392, 494, 587, 784].forEach((f, i) => tone(t + i * 0.06, 0.35, { type: 'sawtooth', freq: f, vol: 0.1 })); tone(t, 0.6, { type: 'sine', freq: 80, freqEnd: 40, vol: 0.6 }); noise(t, 0.5, { type: 'highpass', freq: 5000, vol: 0.15 }); },
+  slowmo: (t) => { noise(t, 0.7, { type: 'bandpass', freq: 1800, freqEnd: 200, q: 2, vol: 0.35 }); tone(t, 0.7, { type: 'sine', freq: 240, freqEnd: 60, vol: 0.3 }); },
+  land: (t) => { tone(t, 0.22, { type: 'sine', freq: 90, freqEnd: 35, vol: 0.7 }); noise(t, 0.2, { freq: 700, freqEnd: 120, vol: 0.5 }); },
+  bigAir: (t) => { tone(t, 0.1, { type: 'square', freq: 880, vol: 0.08 }); tone(t + 0.08, 0.18, { type: 'square', freq: 1175, vol: 0.08 }); },
+  cashout: (t) => { [1046, 1318, 1568, 2093].forEach((f, i) => tone(t + i * 0.05, 0.12, { type: 'triangle', freq: f, vol: 0.09 })); noise(t + 0.2, 0.25, { type: 'highpass', freq: 6000, vol: 0.12 }); },
   smash: (t) => { noise(t, 0.15, { type: 'bandpass', freq: 1200, q: 1, vol: 0.35 }); },
 };
 
-const LIMITS = { mg: 45, flame: 70, hit: 30, splat: 35, enemyShot: 60, partHit: 70, zap: 40, wrench: 60, smash: 60, sizzle: 120, crunch: 60, coin: 40, pickup: 50 };
+const LIMITS = { hitmarker: 55, killConfirm: 45, orb: 35, comboTick: 0, land: 150, mg: 45, flame: 70, hit: 30, splat: 35, enemyShot: 60, partHit: 70, zap: 40, wrench: 60, smash: 60, sizzle: 120, crunch: 60, coin: 40, pickup: 50 };
 
-export function play(name, volume = 1) {
+// play('splat') or play('comboTick', { pitch: 1.3, vol: 0.8 })
+// Sounds marked in VARY get a slightly random pitch so repeats don't get grating.
+const VARY = { splat: 0.12, crunch: 0.08, hit: 0.15, thud: 0.1, smash: 0.15, coin: 0.06, partHit: 0.1, hitmarker: 0.05 };
+export function play(name, opts = null) {
   if (!ctx || ctx.state !== 'running') return;
   if (!rateLimit(name, LIMITS[name] ?? 20)) return;
   const fn = SOUNDS[name];
   if (!fn) return;
   const t = ctx.currentTime + 0.005;
-  if (volume !== 1) {
-    // quick hack: route through a temporary gain by scaling sfxBus briefly is overkill; just play
-  }
-  fn(t);
+  const vary = VARY[name] ? 1 + (Math.random() - 0.5) * 2 * VARY[name] : 1;
+  pitchMul = (opts && opts.pitch ? opts.pitch : 1) * vary;
+  volMul = opts && opts.vol != null ? opts.vol : 1;
+  try { fn(t); } finally { pitchMul = 1; volMul = 1; }
 }
 
 // ---- Engine sound: two detuned oscillators through a lowpass, pitch follows speed

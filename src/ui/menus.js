@@ -83,8 +83,12 @@ export class Menus {
         <option value="1" ${g.gfx.res === 1 ? 'selected' : ''}>Sharp</option>
         <option value="0.75" ${g.gfx.res === 0.75 ? 'selected' : ''}>Balanced</option>
         <option value="0.5" ${g.gfx.res === 0.5 ? 'selected' : ''}>Fast (blurry)</option></select></div>
+      <div class="setting"><label>Screen shake</label><input type="range" min="0" max="1.5" step="0.1" data-g="shake" value="${g.gfx.shake ?? 1}"></div>
+      <div class="setting"><label>Hit-stop &amp; slow-mo</label><input type="checkbox" data-k="hitstop" ${g.gfx.hitstop !== false ? 'checked' : ''}> <span style="font-size:12px;opacity:.7">the split-second freeze on big hits</span></div>
       <div style="text-align:right;margin-top:14px"><button data-a="back">Back</button></div></div>`);
-    s.querySelectorAll('input[type=range]').forEach((i) => i.addEventListener('input', () => { audioSettings[i.dataset.k] = parseFloat(i.value); applyVolumes(); }));
+    s.querySelectorAll('input[type=range][data-k]').forEach((i) => i.addEventListener('input', () => { audioSettings[i.dataset.k] = parseFloat(i.value); applyVolumes(); }));
+    s.querySelector('[data-g=shake]').addEventListener('input', (e) => g.setGraphics({ shake: parseFloat(e.target.value) }));
+    s.querySelector('[data-k=hitstop]').addEventListener('change', (e) => g.setGraphics({ hitstop: e.target.checked }));
     s.querySelector('[data-k=shadows]').addEventListener('change', (e) => g.setGraphics({ shadows: e.target.checked }));
     s.querySelector('[data-k=res]').addEventListener('change', (e) => g.setGraphics({ res: parseFloat(e.target.value) }));
     s.querySelector('[data-a=back]').onclick = back;
