@@ -52,6 +52,7 @@ export class Menus {
       <div class="menu">
         ${hasSave ? '<button class="primary" data-a="continue">Continue</button>' : ''}
         <button class="${hasSave ? '' : 'primary'}" data-a="new">New Game</button>
+        <button data-a="daily">Dailies &amp; Badges</button>
         <button data-a="how">How to Play</button>
         <button data-a="settings">Settings</button>
       </div>
@@ -62,12 +63,20 @@ export class Menus {
     };
     if (hasSave) s.querySelector('[data-a=continue]').onclick = () => this.game.startGame(false);
     s.querySelector('[data-a=how]').onclick = () => this.howTo(() => this.title(hasSave));
+    s.querySelector('[data-a=daily]').onclick = () => this.dailies(() => this.title(hasSave));
     s.querySelector('[data-a=settings]').onclick = () => this.settings(() => this.title(hasSave));
   }
 
   howTo(back) {
     this.current = 'how';
     const s = this._screen('dim', `<div class="panel"><h2>How to Play</h2>${CONTROLS}<div style="text-align:right;margin-top:10px"><button data-a="back">Back</button></div></div>`);
+    s.querySelector('[data-a=back]').onclick = back;
+  }
+
+  dailies(back) {
+    this.current = 'dailies';
+    const s = this._screen('dim', `<div class="panel dailies-panel">${this.game.retention.panelHtml()}
+      <div style="text-align:right;margin-top:14px"><button data-a="back">Back</button></div></div>`);
     s.querySelector('[data-a=back]').onclick = back;
   }
 
@@ -100,6 +109,7 @@ export class Menus {
       <div class="tagline" style="margin:8px 0 22px;font-style:italic">You still can't get out of the car.</div>
       <div class="menu">
         <button class="primary" data-a="resume">Resume</button>
+        <button data-a="daily">Dailies &amp; Badges${this.game.retention.meta.daily && !this.game.retention.meta.daily.allDone ? ' <span class="dot">●</span>' : ''}</button>
         <button data-a="how">How to Play</button>
         <button data-a="settings">Settings</button>
         <button data-a="quit">Save &amp; Quit to Title</button>
@@ -107,6 +117,7 @@ export class Menus {
       </div>`);
     s.querySelector('[data-a=resume]').onclick = () => this.game.resume();
     s.querySelector('[data-a=how]').onclick = () => this.howTo(() => this.pause());
+    s.querySelector('[data-a=daily]').onclick = () => this.dailies(() => this.pause());
     s.querySelector('[data-a=settings]').onclick = () => this.settings(() => this.pause());
     s.querySelector('[data-a=quit]').onclick = () => this.game.quitToTitle();
     s.querySelector('[data-a=reset]').onclick = () => {

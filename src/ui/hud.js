@@ -29,6 +29,7 @@ export class HUD {
       <div class="prompt"></div>
       <div class="combo hidden"><div class="ctext"></div><div class="ctimer"><div></div></div></div>
       <div class="milestone hidden"></div>
+      <div class="badge-pop hidden"></div>
       <div class="repairing hidden">🔧 REPAIRING 🔧<small>The driver leans out the window with a wrench. (This does NOT count as getting out.)</small></div>
       <div class="subtitle hidden"></div>
       <div class="banner hidden"></div>
@@ -53,6 +54,42 @@ export class HUD {
     this.el.milestone = q('.milestone');
     this.comboMax = 1.6;
     this.milestoneT = 0;
+    this.el.badgePop = q('.badge-pop');
+    this.badgeQ = [];
+    this.badgeT = 0;
+  }
+
+  // Achievement-style card that slides in; several queue up one after another
+  badge(name, desc, reward) { this.badgeQ.push({ name, desc, reward }); }
+
+  _nextBadge() {
+    const b = this.badgeQ.shift();
+    const el = this.el.badgePop;
+    el.innerHTML = `<div class="bi">🏅</div><div><div class="bl">BADGE UNLOCKED</div><div class="bn">${b.name}</div><div class="bd">${b.desc} · <b>+${formatNumber(b.reward)} souls</b></div></div>`;
+    el.classList.remove('hidden');
+    this._bump(el, 'show');
+    this.badgeT = 3.2;
+  }
+
+  // Elite bounty: the number spins like a slot machine, then lands
+  bountyRoll(final, jackpot) {
+    const m = this.el.milestone;
+    m.classList.remove('hidden');
+    this._bump(m, 'show');
+    this.milestoneT = 2.4;
+    if (this.bannerT > 0.5) this.bannerT = 0.5;
+    const start = performance.now();
+    clearInterval(this._rollI);
+    this._rollI = setInterval(() => {
+      const t = (performance.now() - start) / 900;
+      if (t >= 1) {
+        clearInterval(this._rollI);
+        m.innerHTML = `${jackpot ? 'JACKPOT!' : 'BOUNTY!'}<small>+${formatNumber(final)} souls</small>`;
+        this._bump(m, 'land');
+        return;
+      }
+      m.innerHTML = `BOUNTY…<small>+${formatNumber(Math.round(Math.random() * final * 2 + 10))} souls</small>`;
+    }, 60);
   }
 
   // restart a CSS animation class on an element
@@ -183,6 +220,8 @@ export class HUD {
       this.el.ctimer.style.transform = `scaleX(${Math.max(0, this.comboT / this.comboMax).toFixed(3)})`;
       if (this.comboT <= 0) this.el.combo.classList.add('hidden');
     }
+    if (this.badgeT > 0) { this.badgeT -= dt; if (this.badgeT <= 0) this.el.badgePop.classList.add('hidden'); }
+    else if (this.badgeQ.length) this._nextBadge();
     if (this.milestoneT > 0) { this.milestoneT -= dt; if (this.milestoneT <= 0) this.el.milestone.classList.add('hidden'); }
     this.hurt = Math.max(0, this.hurt - dt * 2);
     const low = v.bp.chassisHp / ch.hp < 0.25 ? 0.35 + Math.sin(performance.now() / 150) * 0.15 : 0;
@@ -206,7 +245,7 @@ export class HUD {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, 0, 0);
     const dot = (x, z, color, r) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x / sp, z / sp, r, 0, Math.PI * 2); ctx.fill(); };
-    for (const d of g.demons.list) dot(d.x, d.z, '#ff3030', 1.2);
+    for (const d of g.demons.list) dot(d.x, d.z, d.elite ? '#ffd040' : '#ff3030', d.elite ? 2.6 : 1.2);
     for (const p of g.scrap.piles) dot(p.x, p.z, '#ffd040', 1);
     for (const n of g.nests.list) if (n.alive) dot(n.x, n.z, '#ff2a90', 3);
     for (const n of g.npcs.list) {

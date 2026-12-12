@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { DEMONS } from '../data/demons.js';
 import { PERFORMANCE } from '../settings/world.js';
 import { DEMON_AI } from '../settings/combat.js';
+import { ELITE } from '../settings/retention.js';
 import { buildGeometry, newFlatMaterial, mainColor } from '../core/models.js';
 import { clamp, dampAngle } from '../core/util.js';
 import { play } from '../core/audio.js';
@@ -45,8 +46,9 @@ export class Demons {
       hp: def.hp * (opts.hpMul || 1), maxHp: def.hp * (opts.hpMul || 1), flash: 0, ramCd: 0.5, attackCd: 1, shotCd: 1 + Math.random() * 2,
       airborne: false, stun: 0, burn: 0, leech: null, alive: true, phase: Math.random() * 10, nest: opts.nest || null,
       illusion: def.illusionChance ? Math.random() < def.illusionChance : false, wanderX: x, wanderZ: z, wanderT: 0,
-      spawnT: 0, fromBoss: !!opts.fromBoss, aggro: !!opts.aggro,
+      spawnT: 0, fromBoss: !!opts.fromBoss, aggro: !!opts.aggro, elite: !!opts.elite,
     };
+    if (d.elite) d.illusion = false;
     d.y = this._groundY(d, terrain);
     this.list.push(d);
     return d;
@@ -285,13 +287,15 @@ export class Demons {
       const moving = Math.min(1, Math.hypot(d.vx, d.vz) / 3);
       const bob = d.def.flying ? Math.sin(d.phase * 3) * 0.2 : Math.abs(Math.sin(d.phase * 5)) * 0.15 * moving;
       const sq = 1 + d.flash * 0.25;
-      const spawnS = Math.min(1, d.spawnT * 3);
+      const spawnS = Math.min(1, d.spawnT * 3) * (d.elite ? ELITE.scale : 1);
+      if (d.elite && Math.random() < 0.2) this.fx.burst(d.x, d.y + d.def.radius * 1.2, d.z, { count: 1, color: '#ffd040', color2: '#fff0a0', speed: 1.5, up: 1, size: 0.18, life: 0.6, gravity: -3, jitter: d.def.radius * 1.5 });
       tmpE.set(d.airborne ? d.phase * 3 : Math.sin(d.phase * 5) * 0.08 * moving, d.yaw, d.leech ? 0.4 : 0);
       tmpQ.setFromEuler(tmpE);
       tmpM.compose(tmpP.set(d.x, d.y + bob, d.z), tmpQ, tmpS.set(sq * spawnS, (2 - sq) * spawnS, sq * spawnS));
       t.mesh.setMatrixAt(i, tmpM);
       if (d.flash > 0) tmpC.setRGB(1 + d.flash * 3, 1 + d.flash * 3, 1 + d.flash * 3);
       else if (d.burn > 0) tmpC.setRGB(1.8, 0.9, 0.4);
+      else if (d.elite) { const p = 1.3 + Math.sin(time * 6 + d.phase) * 0.35; tmpC.setRGB(p * 1.4, p * 1.1, p * 0.3); }
       else if (d.illusion) tmpC.setRGB(1.1, 1.1, 1.3);
       else tmpC.setRGB(1, 1, 1);
       t.mesh.setColorAt(i, tmpC);

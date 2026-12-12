@@ -180,3 +180,36 @@ select { font-size: 14px; background: #2a1008; color: var(--text); border: 2px s
 .map-region { padding: 6px 0; border-bottom: 1px solid #4a1a10; }
 .map-region .rn { font-family: var(--title); font-size: 15px; letter-spacing: 0.5px; }
 .map-region.locked { opacity: 0.5; }
+
+/* ---- retention: dailies, badges, bounty, close calls ---- */
+.objective b.daily { color: #80e0ff; }
+.menu .dot { color: var(--gold); font-size: 14px; vertical-align: middle; }
+.dailies-panel { width: min(760px, 92vw); }
+.dailies-panel h2 small { font-size: 18px; color: var(--text); opacity: 0.7; }
+.streak { font-size: 16px; margin-bottom: 10px; }
+.streak b { color: var(--gold); }
+.streak .ok { color: var(--good); }
+.daily-row { margin: 8px 0; font-size: 16px; }
+.daily-row .rw { color: var(--gold); font-size: 14px; margin-left: 6px; }
+.daily-row .bar { height: 8px; margin-top: 4px; }
+.daily-row .bar .fill { background: linear-gradient(90deg, #2a7ab0, #80e0ff); height: 100%; }
+.daily-row.done { opacity: 0.6; text-decoration: line-through; }
+.daily-row.done .bar .fill { background: var(--good); }
+.small-note { font-size: 12px; opacity: 0.6; margin-top: 8px; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
+.badge { background: #0006; border: 2px solid #ffffff18; border-radius: 8px; padding: 8px; text-align: center; opacity: 0.55; }
+.badge.got { opacity: 1; border-color: var(--gold); box-shadow: 0 0 12px #ffb02044; }
+.badge .bi { font-size: 26px; }
+.badge .bn { font-family: var(--title); color: var(--gold); letter-spacing: 1px; }
+.badge .bd { font-size: 12px; }
+.badge .bp { font-size: 12px; color: #80e0ff; margin-top: 2px; }
+.badge-pop { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; background: linear-gradient(#3a2208ee, #1a0e04ee); border: 3px solid var(--gold); border-radius: 10px; padding: 10px 18px; box-shadow: 0 0 30px #ffb02066, 0 8px 30px #000a; pointer-events: none; }
+.badge-pop .bi { font-size: 40px; }
+.badge-pop .bl { font-size: 12px; letter-spacing: 3px; color: #ffe0a0; }
+.badge-pop .bn { font-family: var(--title); font-size: 28px; color: var(--gold); letter-spacing: 1px; text-shadow: 2px 2px 0 #000; }
+.badge-pop .bd { font-size: 14px; }
+.badge-pop.show { animation: badgeIn 0.45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes badgeIn { from { transform: translateX(-50%) translateY(-40px) scale(0.6); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+.milestone.land { animation: milestoneLand 0.35s ease-out; }
+@keyframes milestoneLand { 0% { transform: translateX(-50%) scale(1.6); filter: brightness(2); } 100% { transform: translateX(-50%) scale(1); } }
+.floater.close { color: #80ffb0; font-size: 22px; text-shadow: 2px 2px 0 #000, 0 0 8px #00ff60; }
