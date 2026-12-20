@@ -46,6 +46,23 @@ To test the built version locally first: `npm run preview`.
 
 In the Garage: left-click bolts on the selected part, right-click removes a part, right-drag spins the camera, and the mouse wheel zooms.
 
+### On a phone or tablet
+
+The game switches to touch controls automatically (add `?touch=1` to the URL to try them on a computer, or `?touch=0` to turn them off). Turn the phone sideways.
+
+| Touch | Action |
+| --- | --- |
+| Left thumb, anywhere on the left side | Joystick: push up for gas, down for reverse, sideways to steer |
+| FIRE (hold) | Shoot; auto-aims at the closest demon in view |
+| Finger on the 3D view | Aim by hand; holding it there fires too |
+| DRIFT / BOOST / JUMP / HONK | Same as Space / Shift / E / H (BOOST and JUMP only appear once you own the parts) |
+| 🔧 🗺️ ⏸ | Repair, map, pause |
+| Yellow prompt pill | Tap it (talk, repair, free tow) |
+
+In the Garage: tap bolts on a part, long-press removes one, drag spins the camera, pinch zooms.
+
+Phones also get lighter performance settings (fewer demons and particles, shorter view distance, no shadows). They are in `MOBILE_PERFORMANCE` in `src/settings/world.js`.
+
 ---
 
 ## Tweaking how it feels

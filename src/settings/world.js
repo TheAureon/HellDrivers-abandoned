@@ -12,6 +12,8 @@ export const WORLD = {
   seed: 666,
 };
 
+import { IS_TOUCH } from '../core/device.js';
+
 export const PERFORMANCE = {
   maxDemons: 110,         // cap on active demons at once
   maxParticles: 1400,
@@ -28,3 +30,18 @@ export const PERFORMANCE = {
   shadows: true,
   maxPixelRatio: 1.5,
 };
+
+// Phones and tablets use these instead (only the numbers listed here change).
+export const MOBILE_PERFORMANCE = {
+  maxDemons: 60,
+  maxParticles: 600,
+  maxProjectiles: 220,
+  maxEnemyProjectiles: 90,
+  maxScrap: 40,
+  maxDebris: 12,
+  viewDistance: 220,
+  ambientDemons: 18,
+  shadows: false,
+  maxPixelRatio: 1.25,
+};
+if (IS_TOUCH) Object.assign(PERFORMANCE, MOBILE_PERFORMANCE);

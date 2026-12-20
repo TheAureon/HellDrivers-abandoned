@@ -1,6 +1,7 @@
 // The world map (M key) and the picture used by the minimap.
 import { LIQUIDS } from '../settings/vehicle.js';
 import { formatNumber } from '../core/util.js';
+import { IS_TOUCH } from '../core/device.js';
 
 // Paint a top-down picture of the world, one pixel per terrain sample.
 export function renderWorldImage(world) {
@@ -77,8 +78,9 @@ export class MapView {
       <div class="panel map-info"><h2 style="font-size:24px">Map of Hell</h2>
       <div style="font-size:12px;margin-bottom:6px">🟩 shop &nbsp; 🟨 quest &nbsp; 🟪 nest &nbsp; 🟥 boss &nbsp; ⬜ you</div>
       <div>Souls: <b>${formatNumber(g.state.souls)}</b> · Scrap: <b>${formatNumber(g.state.scrap)}</b></div>${info}
-      <div style="margin-top:10px;text-align:right"><button data-a="close">Close (M)</button></div></div></div>`;
+      <div class="map-close"><button data-a="close">Close${IS_TOUCH ? '' : ' (M)'}</button></div></div></div>`;
     this.el.querySelector('[data-a=close]').onclick = () => g.closeMap();
+    if (IS_TOUCH) this.el.querySelector('canvas').addEventListener('click', () => g.closeMap());
     this.el.classList.remove('hidden');
     this._draw();
   }
