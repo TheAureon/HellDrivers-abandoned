@@ -8,6 +8,7 @@ import { cellToLocal, CELL_BASE_Y } from '../game/vehicle.js';
 import { cachedGeometry } from '../core/models.js';
 import { play } from '../core/audio.js';
 import { partStatLine } from './shop.js';
+import { IS_TOUCH } from '../core/device.js';
 
 const C = GRID.cellSize;
 const ZAXIS = new THREE.Vector3(0, 0, 1);
@@ -39,7 +40,7 @@ export class Builder {
     if (!this.selected || !(inv[this.selected] > 0)) this.selected = Object.keys(inv).find((k) => PARTS[k] && inv[k] > 0) || null;
     this._decorate();
     this.renderPanels();
-    this.msg('Click a part on the left, then click on your vehicle to bolt it on.');
+    this.msg(IS_TOUCH ? 'Tap a part on the left, then tap your vehicle to bolt it on.' : 'Click a part on the left, then click on your vehicle to bolt it on.');
   }
 
   exit() {
@@ -126,7 +127,9 @@ export class Builder {
         ${next ? `<h3>Needed for ${next.def.name}</h3>${needs || '<div>Nothing special!</div>'}<div style="opacity:.75;font-size:12px;margin-top:4px">${next.def.gate.hint}</div>` : ''}
       </div>
       <div class="builder-msg"></div>
-      <div class="panel builder-help"><b>Left-click</b> bolt on part · <b>Right-click</b> remove part · <b>Right-drag</b> spin camera · <b>Wheel</b> zoom</div>`;
+      <div class="panel builder-help">${IS_TOUCH
+        ? '<b>Tap</b> bolt on part · <b>Long-press</b> remove part · <b>Drag</b> spin camera · <b>Pinch</b> zoom'
+        : '<b>Left-click</b> bolt on part · <b>Right-click</b> remove part · <b>Right-drag</b> spin camera · <b>Wheel</b> zoom'}</div>`;
     this.el.querySelectorAll('[data-part]').forEach((e) => e.addEventListener('click', () => { this.selected = e.dataset.part; play('click'); this._clearGhost(); this.renderPanels(); }));
     this.el.querySelector('[data-a=done]').onclick = () => g.closeBuilder();
     this.el.querySelector('[data-a=chassis]').onchange = (e) => this.switchChassis(e.target.value);

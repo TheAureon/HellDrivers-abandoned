@@ -1,8 +1,22 @@
 // Title screen, pause menu, how-to-play, settings, wrecked and victory screens.
 import { audioSettings, applyVolumes, play } from '../core/audio.js';
 import { formatNumber } from '../core/util.js';
+import { IS_TOUCH } from '../core/device.js';
 
-const CONTROLS = `
+const TOUCH_CONTROLS = `
+<table class="controls-table">
+<tr><td>Left thumb</td><td>Drive: put your thumb down anywhere on the left and push (up = gas, down = reverse)</td></tr>
+<tr><td><b>FIRE</b> (hold)</td><td>Shoot. Auto-aims at the closest demon in view</td></tr>
+<tr><td>Finger on the screen</td><td>Aim by hand. Holding it there fires too</td></tr>
+<tr><td><b>DRIFT</b></td><td>Handbrake / drift (also shakes off leeches)</td></tr>
+<tr><td><b>BOOST</b> / <b>JUMP</b></td><td>Show up once you bolt on Rocket Boosters / Jump Jets</td></tr>
+<tr><td><b>HONK</b></td><td>HONK. Also how you talk to people</td></tr>
+<tr><td>🔧 🗺️ ⏸</td><td>Repair (stop first; uses scrap), map, pause</td></tr>
+<tr><td>Yellow prompts</td><td>Tap them (e.g. the free tow when you're stuck)</td></tr>
+<tr><td>Garage</td><td>Tap to bolt on · long-press a part to remove it · drag to spin · pinch to zoom</td></tr>
+</table>`;
+
+const CONTROLS = `${IS_TOUCH ? TOUCH_CONTROLS : `
 <table class="controls-table">
 <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Drive (arrow keys work too)</td></tr>
 <tr><td>Mouse</td><td>Aim your guns</td></tr>
@@ -15,15 +29,15 @@ const CONTROLS = `
 <tr><td><kbd>M</kbd></td><td>Map</td></tr>
 <tr><td><kbd>T</kbd></td><td>Free tow back to the road (only when you're stuck)</td></tr>
 <tr><td><kbd>Esc</kbd> / <kbd>P</kbd></td><td>Pause</td></tr>
-</table>
+</table>`}
 <h3>How Hell works</h3>
 <ul style="font-size:14px; line-height:1.5; max-width:560px; padding-left:18px;">
 <li>You can <b>never</b> get out of the car. Shops and people sit in the middle of the road; drive up and <b>honk</b>.</li>
 <li><b>Run demons over.</b> Faster and heavier = more splat. Big demons bounce you off; spiky ones bite back.</li>
-<li>Getting hit knocks <b>parts off</b>. They become <b>scrap</b>: drive over it, then press <kbd>R</kbd> to repair from the driver's seat.</li>
+<li>Getting hit knocks <b>parts off</b>. They become <b>scrap</b>: drive over it, then press ${IS_TOUCH ? '🔧' : '<kbd>R</kbd>'} to repair from the driver's seat.</li>
 <li>At a shop, open the <b>Garage</b> to bolt parts anywhere: on the car, on other parts, on parts on other parts.</li>
 <li><b>Weight matters.</b> Every part slows you down. Engines help. Tanks are clumsy but unstoppable.</li>
-<li>Each region needs a different build. Read the gate hints and check the <kbd>M</kbd> map.</li>
+<li>Each region needs a different build. Read the gate hints and check the ${IS_TOUCH ? '🗺️' : '<kbd>M</kbd>'} map.</li>
 <li>Destroy a region's <b>nests</b> to clear it. Beat its <b>boss</b> to open the next gate.</li>
 </ul>`;
 
@@ -83,7 +97,7 @@ export class Menus {
   settings(back) {
     this.current = 'settings';
     const g = this.game;
-    const s = this._screen('dim', `<div class="panel" style="min-width:380px"><h2>Settings</h2>
+    const s = this._screen('dim', `<div class="panel settings-panel"><h2>Settings</h2>
       <div class="setting"><label>Master volume</label><input type="range" min="0" max="1" step="0.05" data-k="master" value="${audioSettings.master}"></div>
       <div class="setting"><label>Music</label><input type="range" min="0" max="1" step="0.05" data-k="music" value="${audioSettings.music}"></div>
       <div class="setting"><label>Sound effects</label><input type="range" min="0" max="1" step="0.05" data-k="sfx" value="${audioSettings.sfx}"></div>
@@ -136,7 +150,7 @@ export class Menus {
     const s = this._screen('dim', `<div class="big-title">WRECKED</div>
       <div class="tagline" style="margin:10px 0;font-size:20px">${jokes[Math.floor(Math.random() * jokes.length)]}</div>
       <div style="margin-bottom:22px;font-size:16px">A demon tow truck drags what's left of you to <b>${info.shopName}</b> and glues it back together.<br>Towing fee: <b style="color:var(--gold)">${formatNumber(info.fee)} souls</b>.</div>
-      <div class="menu"><button class="primary" data-a="tow">Get Towed (Enter)</button></div>`);
+      <div class="menu"><button class="primary" data-a="tow">Get Towed${IS_TOUCH ? '' : ' (Enter)'}</button></div>`);
     s.querySelector('[data-a=tow]').onclick = () => this.game.towAfterWreck();
   }
 

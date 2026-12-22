@@ -35,6 +35,8 @@ import { Shop } from '../ui/shop.js';
 import { Builder } from '../ui/builder.js';
 import { MapView, renderWorldImage } from '../ui/map.js';
 import { Dialogue } from '../ui/dialogue.js';
+import { TouchControls } from '../ui/touch.js';
+import { IS_TOUCH } from '../core/device.js';
 
 const STEP = 1 / 60;
 
@@ -99,6 +101,7 @@ export class Game {
     this.builder = new Builder(uiRoot, this);
     this.map = new MapView(uiRoot, this);
     this.menus = new Menus(uiRoot, this);
+    this.touch = IS_TOUCH ? new TouchControls(uiRoot, this) : null;
     this.retention = new Retention(this);
     this.retention.seedFrom(this.state);
 
@@ -241,6 +244,7 @@ export class Game {
 
   startGame(isNew) {
     initAudio();
+    if (IS_TOUCH) goFullscreen();
     if (isNew) { deleteSave(); this.state = newGameState(); }
     else this.state = loadGame() || newGameState();
     this.progress.state = this.state;
@@ -259,7 +263,9 @@ export class Game {
     this.save();
     if (isNew) {
       this.state.regionsSeen.push(this.currentRegion.id);
-      this.hud.banner('HELLDRIVE', 'You drove into Hell. You can never get out of the car.', 'Drive with <kbd>W A S D</kbd> · aim with the mouse · hold <kbd>click</kbd> to shoot<br>Run demons over for <b>souls</b>. Honk <kbd>H</kbd> at the shop up the road.', 8);
+      this.hud.banner('HELLDRIVE', 'You drove into Hell. You can never get out of the car.', IS_TOUCH
+        ? 'Drive with the <b>left thumb</b> · hold <b>FIRE</b> to auto-aim and shoot (or hold a finger on a demon)<br>Run demons over for <b>souls</b>. Press <b>HONK</b> at the shop up the road.'
+        : 'Drive with <kbd>W A S D</kbd> · aim with the mouse · hold <kbd>click</kbd> to shoot<br>Run demons over for <b>souls</b>. Honk <kbd>H</kbd> at the shop up the road.', 8);
       setTimeout(() => this.mode === 'play' && this.currentRegion.idx === 0 && this.hud.subtitle('Gorvak (up the road)', 'HEY! Over here! Drive up and HONK! I sell stuff!'), 9000);
     } else this.hud.toast(`Welcome back. You are still in the car.`, 'gold');
     this.enteredRegion(this.currentRegion, true);
@@ -304,6 +310,7 @@ export class Game {
     this.dt = dt;
     this.time += dt;
     const I = this.input;
+    I.beginFrame();
 
     if (I.hit('Escape', 'KeyP') && !this.dialogue.open) {
       if (this.mode === 'play') this.pause();
@@ -339,6 +346,7 @@ export class Game {
     this.demons.render(this.time);
     this.weapons.render();
     if (this.mode === 'play' || this.mode === 'dialogue') this.hud.update(dt, this);
+    if (this.touch) this.touch.update(this);
     if (this.mode === 'play' && Math.floor(this.time * 20) % 2 === 0) this.hud.drawMinimap(this);
     this.renderer.render(this.scene, this.camera);
     I.endFrame();
@@ -357,6 +365,11 @@ export class Game {
       steer: (I.down('KeyD', 'ArrowRight') ? 1 : 0) - (I.down('KeyA', 'ArrowLeft') ? 1 : 0),
       handbrake: I.down('Space'), boost: I.down('ShiftLeft', 'ShiftRight'), jump: I.hit('KeyE'),
     };
+    if (I.axis.active) {
+      // on-screen joystick: analog, with a gentle curve so small nudges steer gently
+      if (I.axis.y) c.throttle = clamp(I.axis.y * 1.25, -1, 1);
+      if (I.axis.x) c.steer = Math.sign(I.axis.x) * Math.min(1, Math.abs(I.axis.x) * 1.15) ** 1.4;
+    }
     if (this.repairing) {
       if (c.throttle !== 0 || c.boost || c.jump) { this.repairing = false; this.hud.toast('Repair cancelled.'); }
       else c = { throttle: 0, steer: 0, handbrake: true, boost: false, jump: false };
@@ -420,8 +433,10 @@ export class Game {
     this.bigTargets = this.nests.targets(v);
     const bt = this.bosses.bigTarget();
     if (bt) this.bigTargets.push(bt);
+    const touchFire = I.down('TouchFire');
+    if (touchFire && !I.aimTouch) this._autoAim(dt);
     this._updateAim();
-    this.weapons.updateGuns(dt, v, this.aim, { firing: I.mouse.down && !this.repairing && !v.wrecked, terrain: T, bigTargets: this.bigTargets });
+    this.weapons.updateGuns(dt, v, this.aim, { firing: (I.mouse.down || touchFire) && !this.repairing && !v.wrecked, terrain: T, bigTargets: this.bigTargets });
 
     // ---- the world reacts
     const ctx = { vehicle: v, terrain: T, safeZones, time: this.time, playerSafe: this.playerSafe, shake: this._hornShake, playerHidden: v.wrecked };
@@ -469,7 +484,7 @@ export class Game {
     if (Math.abs(c.throttle) > 0 && v.speed < 0.8 && !this.repairing) this.stuckT = (this.stuckT || 0) + dt;
     else if (v.speed > 2) this.stuckT = 0;
     if (this.stuckT > 3) {
-      this.promptHtml = 'Stuck? Press <kbd>T</kbd> for a free tow back to the road';
+      this.promptHtml = 'Stuck? <kbd>T</kbd> Free tow back to the road';
       if (I.hit('KeyT')) this.unstick();
     }
 
@@ -509,6 +524,29 @@ export class Game {
     this.aim.target = target;
     if (target) this.aim.point.set(target.x, target.def ? target.y + target.def.radius * 0.9 : target.y, target.z);
     else this.aim.point.copy(r.origin).addScaledVector(r.direction, maxT);
+  }
+
+  // Touch FIRE button: swing the crosshair onto the closest demon in view
+  _autoAim(dt) {
+    const v = this.vehicle, I = this.input;
+    const p = this._aimTmp || (this._aimTmp = new THREE.Vector3());
+    let best = null, bestScore = Infinity;
+    const consider = (x, y, z) => {
+      p.set(x, y, z).project(this.camera);
+      if (p.z > 1 || Math.abs(p.x) > 0.92 || Math.abs(p.y) > 0.9) return;
+      const score = Math.hypot(x - v.pos.x, z - v.pos.z) + Math.hypot(p.x, p.y + 0.1) * 40;
+      if (score < bestScore) { bestScore = score; best = [p.x, p.y]; }
+    };
+    this.demons.query(v.pos.x, v.pos.z, 90, (d) => { if (!d.leech) consider(d.x, d.y + d.def.radius * 0.9, d.z); });
+    for (const t of this.bigTargets) consider(t.x, t.y, t.z);
+    let tx = innerWidth / 2, ty = innerHeight * 0.42;
+    if (best) {
+      const nx = this.mirrored ? -best[0] : best[0];
+      tx = ((nx + 1) / 2) * innerWidth;
+      ty = ((1 - best[1]) / 2) * innerHeight;
+    }
+    const k = Math.min(1, dt * 14);
+    I.setAim(I.mouse.x + (tx - I.mouse.x) * k, I.mouse.y + (ty - I.mouse.y) * k);
   }
 
   _spawner(dt, region) {
@@ -1020,6 +1058,16 @@ export class Game {
     lines.push(...this.retention.hudLines());
     return lines.join('<br>');
   }
+}
+
+// Phones: go full screen and sideways when the game starts (silently skipped where not allowed, e.g. iPhone Safari)
+function goFullscreen() {
+  const d = document.documentElement;
+  try {
+    if (!document.fullscreenElement && d.requestFullscreen) {
+      d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+    }
+  } catch { /* ignore */ }
 }
 
 function loadGfx() {
